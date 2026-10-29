@@ -111,17 +111,6 @@
 
           <div class="setting-line">
             <div>
-              <b>Capture network hits</b>
-              <small>Off by default. Turn on while debugging to see the GA4, Meta and Google Ads requests the page sends</small>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="networkToggle">
-              <span></span>
-            </label>
-          </div>
-
-          <div class="setting-line">
-            <div>
               <b>GTM Preview tools</b>
               <small>Tag Assistant: status colour bar on tag cards, a header filter (search and tag types), and a label on hits with issues</small>
             </div>
@@ -142,16 +131,6 @@
             </label>
           </div>
 
-          <div class="highlight-group">
-            <div class="setting-line highlight-setting">
-              <div>
-                <b>Highlight key parameters</b>
-                <small>Comma separated parameter names</small>
-              </div>
-            </div>
-            <input id="highlightInput" class="highlight-input" placeholder="items, ecommerce, user_data, cart_state">
-            <button id="saveSettingsBtn" class="text-button save-settings-btn">Save settings</button>
-          </div>
         </div>
 
         <!-- Right Column: GTM Preview Loader -->
@@ -167,6 +146,28 @@
               <button id="injectButton" class="primary-button">Save &amp; Inject</button>
               <button id="removeGtmButton" class="primary-button remove-mode" hidden>Remove</button>
             </div>
+          </div>
+
+          <div class="setting-line">
+            <div>
+              <b>Capture network hits</b>
+              <small>Off by default. Turn on while debugging to see the GA4, Meta and Google Ads requests the page sends</small>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="networkToggle">
+              <span></span>
+            </label>
+          </div>
+
+          <div class="highlight-group">
+            <div class="setting-line highlight-setting">
+              <div>
+                <b>Highlight key parameters</b>
+                <small>Comma separated parameter names</small>
+              </div>
+            </div>
+            <input id="highlightInput" class="highlight-input" placeholder="items, ecommerce, user_data, cart_state">
+            <button id="saveSettingsBtn" class="text-button save-settings-btn">Save settings</button>
           </div>
         </div>
       </div>
