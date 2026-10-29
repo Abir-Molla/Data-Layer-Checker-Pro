@@ -912,6 +912,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["#networkToggle", "networkEnabled", false, "Network capture on. Reload the page to record its hits", "Network capture off"],
     ["#tagHighlightToggle", "tagHighlight", true, "Tags in GTM Preview will be coloured", "Tag colouring turned off"],
     ["#workspaceFilterToggle", "workspaceFilter", true, "GTM workspace type filter on", "GTM workspace type filter off"],
+    ["#workspaceDarkToggle", "workspaceDark", false, "GTM dark mode on", "GTM dark mode off"],
     ["#qualityToggle", "hideQualityWarning", false, "Quality warning hidden. Reload GTM", "Quality warning shown"],
     ["#sandboxToggle", "shopifyGtmPreview", true, "Sandbox dataLayer now pushed to the page's GTM", "Sandbox dataLayer no longer pushed"]
   ];

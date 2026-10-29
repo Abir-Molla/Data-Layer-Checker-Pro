@@ -20,14 +20,13 @@
 .card--table[data-dlpro-collapsed] .card-actions{visibility:hidden}
 .dlpro-showhide{margin-left:14px;color:#1a73e8;cursor:pointer;font-size:inherit;text-decoration:none}
 .dlpro-showhide:hover{text-decoration:underline}
+.dlpro-showhide:focus{outline:none}
 .dlpro-edit-var{display:inline-grid;place-items:center;align-self:stretch;width:40px;margin-left:-1px;padding:0;border:1px solid #dadce0;border-radius:0 4px 4px 0;background:#f8f9fa;color:#5f6368;cursor:pointer}
 .dlpro-edit-var:hover{background:#e8f0fe}
 .dlpro-edit-var svg{width:18px;height:18px;fill:currentColor}
 .dlpro-var-menu{position:absolute;z-index:99999;margin-top:4px;min-width:200px;max-width:360px;padding:6px;border:1px solid #dadce0;border-radius:8px;background:#fff;box-shadow:0 6px 24px rgba(60,64,67,.25)}
 .dlpro-var-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:6px;background:none;text-align:left;font:13px Roboto,Arial,sans-serif;color:#3c4043;cursor:pointer;overflow-wrap:anywhere}
 .dlpro-var-menu button:hover{background:#e8f0fe}
-.dlpro-id{margin-left:8px;padding:1px 7px;border-radius:9px;background:#f1f3f4;color:#5f6368;font:11px Roboto,Arial,sans-serif;white-space:nowrap;cursor:pointer}
-.dlpro-id:hover{background:#e8f0fe;color:#1a73e8}
 html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!important}
 .dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin:0 2px 0 -4px;padding:0;border:0;border-radius:50%;color:#5f6368;background:transparent;cursor:pointer;vertical-align:middle;outline:none}
 .dlpro-copy-id:hover{background:rgba(60,64,67,.1)}
@@ -179,23 +178,8 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
     }
   }
 
-  // The numeric ID of every tag, trigger and variable, next to its name in the lists
-  function addIds() {
-    for (const link of document.querySelectorAll("table.gtm-multiselect-table tbody tr a[href]")) {
-      const id = /\/(?:tags|triggers|variables)\/(\d+)$/.exec(link.getAttribute("href") || "")?.[1];
-      if (!id || link.nextElementSibling?.classList.contains("dlpro-id")) continue;
-      const badge = document.createElement("span");
-      badge.className = "dlpro-id";
-      badge.textContent = `ID ${id}`;
-      badge.title = "Click to copy the ID";
-      badge.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); navigator.clipboard.writeText(id).catch(() => {}); });
-      link.after(badge);
-    }
-  }
-
   function scan() {
     if (!on) return;
-    addIds();
     addCopyButton();
     foldBuiltIns();
     addEditButtons();
@@ -206,7 +190,7 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
     on = enabled;
     document.getElementById(STYLE_ID)?.remove();
     if (!enabled) {
-      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id, .dlpro-edit-var, .dlpro-var-menu, .dlpro-id").forEach((el) => el.remove());
+      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id, .dlpro-edit-var, .dlpro-var-menu").forEach((el) => el.remove());
       document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
       document.querySelectorAll(".dlpro-showhide").forEach((el) => el.remove());
       document.querySelectorAll(".card--table[data-dlpro-bound]").forEach((card) => { card.removeAttribute("data-dlpro-collapsed"); delete card.dataset.dlproBound; });

@@ -1,6 +1,6 @@
 # DataLayer Checker Pro: project handoff
 
-Read this first when you come back to the project. Last updated: 30 Oct 2026, version 1.0.48.
+Read this first when you come back to the project. Last updated: 30 Oct 2026, version 1.0.49.
 
 ## What it is
 
@@ -22,10 +22,11 @@ A Chrome (Manifest V3) extension for debugging Google Tag Manager and web analyt
 | GTM Preview Loader | Save a GTM snippet for a site and inject it, including on CSP-locked pages (Shopify checkout). Removes that site's CSP header with a dynamic rule, reloads the tab | `background.js`, `popup.js` |
 | Shopify sandbox to GTM | Forwards the pixel sandbox's dataLayer pushes into the page's dataLayer (setting `shopifyGtmPreview`, default on) | `background.js` |
 | Tag Assistant tools | Status bar on tag cards, issue label for `hit--warning`, header filter (search tags and variables, type checkboxes) | `gtm-preview.js` (runs on tagassistant.google.com) |
-| GTM workspace tools | Type dropdown with glass list, Built-In Variables Show/Hide, variable pencil (opens GTM's own picker then the variable editor), tag/trigger/variable IDs, container ID copy, optional hide of the container quality notice | `gtm-workspace.js` (runs on tagmanager.google.com) |
+| GTM workspace tools | Type dropdown with glass list, Built-In Variables Show/Hide, variable pencil (opens GTM's own picker then the variable editor), container ID copy, optional hide of the container quality notice | `gtm-workspace.js` (runs on tagmanager.google.com) |
+| GTM dark mode | Setting `workspaceDark` (off by default). Whole-page invert in `gtm-dark.css`, class set at document_start by `gtm-dark.js`, follows the popup switch live | `gtm-dark.css`, `gtm-dark.js` |
 | Misc | Clear cache button (current site only), refresh button, GTM code draft kept while the popup is closed | `popup.js`, `background.js` |
 
-Settings keys (in `chrome.storage.local.settings`): `shopifyGtmPreview`, `persistEvents`, `networkEnabled`, `tagHighlight`, `workspaceFilter`, `hideQualityWarning`, `highlightKeys`. Other keys: `extension_enabled`, `dlpro_events_<tab>`, `dlpro_nav_<tab>`, `dlpro_gtm_snippets`, `dlpro_gtm_draft`, `dlpro_view`, `dlpro_theme`.
+Settings keys (in `chrome.storage.local.settings`): `shopifyGtmPreview`, `persistEvents`, `networkEnabled`, `tagHighlight`, `workspaceFilter`, `workspaceDark`, `hideQualityWarning`, `highlightKeys`. Other keys: `extension_enabled`, `dlpro_events_<tab>`, `dlpro_nav_<tab>`, `dlpro_gtm_snippets`, `dlpro_gtm_draft`, `dlpro_view`, `dlpro_theme`.
 
 Background message types: `DLPRO_EVENT`, `DLPRO_GET_STATE`, `DLPRO_CLEAR`, `DLPRO_SETTINGS`, `DLPRO_SET_ENABLED`, `DLPRO_INJECT_GTM`, `DLPRO_REMOVE_GTM`, `DLPRO_GTM_DETECTED`, `DLPRO_START_CAPTURE`.
 
@@ -76,15 +77,15 @@ Review risks: `<all_urls>` host access, removing a site's CSP header, injecting 
 - GTM workspace type filter only sees rows GTM has drawn (paginated lists filter per page).
 - Tag Assistant and GTM selectors depend on Google's current markup. If a feature stops working after a Google change, inspect the live DOM and update the selector.
 - Platform names for cookies and storage come from key names. Unknown keys fall under "Other" or "Unknown platform".
-- The new features added in 1.0.48 (tag IDs, quality-warning hide, variable search) were checked on a fixture page, not on the live GTM or Tag Assistant.
+- The new features added in 1.0.48 and 1.0.49 (quality-warning hide, variable search, GTM dark mode) were checked on a fixture page, not on the live GTM or Tag Assistant.
 - Failed-tag colouring and the issue label are verified; "double-fired" tags are not detected.
 
 ## Ideas not done yet
 
-- GTM Fixer extras: GA4 annotations, QA reminders, tag IDs inside GA4 event parameters.
+- GTM Fixer extras: GA4 annotations, QA reminders.
 - Product ID fix for Google Ads Remarketing (the dataLayer sends `item_id` as the Shopify product ID, Merchant Center expects a different format). This is a GTM change; confirm the feed ID format with the owner first.
 - Optional: drop the bundled fonts (115 KB) for a lighter zip, light-mode and tablet screenshots of the newest UI.
 
 ## History
 
-48 releases from 1.0.4 (imported production zip) to 1.0.48. `git log --oneline` has one line for each.
+49 releases from 1.0.4 (imported production zip) to 1.0.49. `git log --oneline` has one line for each.
