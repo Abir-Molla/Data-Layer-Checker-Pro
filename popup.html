@@ -173,7 +173,7 @@
         <div class="list-tools">
           <div class="search-box"><svg viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13 13 4 4"/></svg><input id="searchInput" placeholder="Search events or data" aria-label="Search events or data"></div>
           <div class="filters" role="tablist" aria-label="Event type filter">
-            <button class="filter active" data-filter="dataLayer">DataLayer</button><button class="filter" data-filter="gtm">GTM</button><button class="filter" data-filter="network">Network</button><button class="filter" data-filter="cookies">Cookies</button>
+            <button class="filter active" data-filter="dataLayer">DataLayer</button><button class="filter" data-filter="gtm">GTM</button><button class="filter" data-filter="network">Network</button><button class="filter" data-filter="cookies">Cookies</button><button class="filter" data-filter="storage">Storage</button>
           </div>
         </div>
         <div id="eventsList" class="events-list" role="listbox" aria-label="Captured events"></div>
@@ -183,7 +183,7 @@
           <div class="selected-title"><h1 id="selectedName">Waiting for events</h1></div>
           <div class="detail-actions">
             <button id="copyEventNameBtn" data-action="copy-name" class="action-button" disabled><svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M13 5V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H5"/></svg><span>Copy event name</span></button>
-            <button id="deleteCookieBtn" class="action-button danger" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span>Delete cookie</span></button>
+            <button id="deleteCookieBtn" class="action-button danger" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span>Delete</span></button>
             <button id="copyEventJsonBtn" data-action="copy-json" class="action-button" disabled><svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M13 5V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H5"/></svg><span>Copy JSON</span></button>
           </div>
         </div>

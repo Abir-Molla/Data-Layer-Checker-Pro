@@ -50,6 +50,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     selectedId: null,
     filter: "dataLayer",
     cookies: [],
+    storage: [],
     view: (() => { try { return localStorage.getItem("dlpro_view") === "json" ? "json" : "table"; } catch (_) { return "table"; } })(),
     query: "",
     collapsed: new Set(),
@@ -213,12 +214,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function selectedEvent() {
     if (state.selectedId === null || state.selectedId === undefined) return null;
-    return [...state.events, ...state.cookies].find((event) => String(event.id) === String(state.selectedId)) || null;
+    return [...state.events, ...state.cookies, ...state.storage].find((event) => String(event.id) === String(state.selectedId)) || null;
   }
 
   function filteredEvents() {
     const query = state.query.toLowerCase();
-    return (state.filter === "cookies" ? state.cookies : state.events).filter((event) => {
+    return (state.filter === "cookies" ? state.cookies : state.filter === "storage" ? state.storage : state.events).filter((event) => {
       if (state.filter === "dataLayer" && (event.sourceType !== "dataLayer" || isGtm(event))) return false;
       if (state.filter === "gtm" && !isGtm(event)) return false;
       if (state.filter === "network" && event.sourceType !== "network") return false;
@@ -230,7 +231,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 
-  const sourceLabel = (event) => event.sourceType === "cookie" ? `${event.payload.Platform} · ${event.payload.Expires === "Session" ? "Session" : "Persistent"}`
+  const sourceLabel = (event) => event.sourceType === "storage" ? `${event.payload.Storage} · ${event.payload.Size}`
+    : event.sourceType === "cookie" ? `${event.payload.Platform} · ${event.payload.Expires === "Session" ? "Session" : "Persistent"}`
     : event.sourceType === "network" ? (event.payload?.platform || "Network")
     : isGtm(event) ? "GTM" : "DataLayer";
 
@@ -369,7 +371,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!visible.length) {
       const empty = document.createElement("div");
       empty.className = "no-events";
-      empty.textContent = state.filter === "cookies" ? "No cookies found for this page." : state.events.length ? "No events match this search or filter." : "No events yet. Interact with the page to start capturing.";
+      empty.textContent = state.filter === "cookies" ? "No cookies found for this page." : state.filter === "storage" ? "Nothing stored in this page's localStorage or sessionStorage." : state.events.length ? "No events match this search or filter." : "No events yet. Interact with the page to start capturing.";
       eventsList.append(empty);
       if (state.selectedId && !state.events.some((event) => String(event.id) === String(state.selectedId))) {
         state.selectedId = null;
@@ -385,7 +387,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let lastPage;
     for (const event of visible) {
       const pageId = event.page?.id ?? null;
-      if (pageCount > 1 && pageId !== lastPage && state.filter !== "cookies") {
+      if (pageCount > 1 && pageId !== lastPage && state.filter !== "cookies" && state.filter !== "storage") {
         const divider = document.createElement("div");
         divider.className = "page-divider";
         divider.textContent = pagePath(event);
@@ -743,7 +745,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (copyName) copyName.disabled = false;
       if (copyJson) copyJson.disabled = false;
-      $("#deleteCookieBtn").hidden = event.sourceType !== "cookie";
+      $("#deleteCookieBtn").hidden = event.sourceType !== "cookie" && event.sourceType !== "storage";
 
       const clock = event.timestamp ? new Date(event.timestamp).toLocaleTimeString([], {hour12: false}) + `.${String(event.timestamp % 1000).padStart(3, "0")}` : "";
       $("#detailMeta").textContent = [sourceLabel(event), clock, relativeTime(event)].filter(Boolean).join(" · ");
@@ -775,7 +777,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (state.view === "table" && !Array.isArray(payload) && Object.keys(payload).length) {
-        tree.append(buildTable(payload, event.sourceType === "cookie" ? "COOKIE" : "EVENT"));
+        tree.append(buildTable(payload, event.sourceType === "cookie" ? "COOKIE" : event.sourceType === "storage" ? "STORAGE" : "EVENT"));
         return;
       }
 
@@ -1280,8 +1282,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     renderEvents();
   }
+  // Storage viewer: the page's localStorage and sessionStorage as list items, read from the top frame
+  async function loadStorage() {
+    try {
+      const [{result}] = await chrome.scripting.executeScript({
+        target: {tabId: state.tabId},
+        func: () => ["localStorage", "sessionStorage"].flatMap((area) => Object.keys(window[area]).map((key) => [area, key, window[area].getItem(key)]))
+      });
+      state.storage = result.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1])).map(([area, key, value], index) => {
+        let parsed;
+        try { const json = JSON.parse(value); if (json && typeof json === "object") parsed = json; } catch (_) {}
+        return {
+          id: `storage:${area}:${key}`,
+          sequence: index + 1,
+          sourceType: "storage",
+          eventName: key,
+          storageRef: {area, key},
+          payload: {Storage: area, Size: `${value.length} chars`, Value: value, ...(parsed ? {Parsed: parsed} : {})}
+        };
+      });
+    } catch (_) {
+      state.storage = [];
+      toast("Could not read storage for this page");
+    }
+    renderEvents();
+  }
   $("#deleteCookieBtn")?.addEventListener("click", async () => {
     const event = selectedEvent();
+    if (event?.sourceType === "storage") {
+      const {area, key} = event.storageRef;
+      await chrome.scripting.executeScript({target: {tabId: state.tabId}, args: [area, key], func: (a, k) => window[a].removeItem(k)}).catch(() => {});
+      toast(`Deleted ${key}`);
+      await loadStorage();
+      return;
+    }
     if (event?.sourceType !== "cookie") return;
     const {name, domain, path, secure, storeId} = event.cookieRef;
     await chrome.cookies.remove({url: `${secure ? "https" : "http"}://${domain.replace(/^\./, "")}${path}`, name, storeId}).catch(() => {});
@@ -1301,6 +1335,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#refreshButton")?.addEventListener("click", () => {
     if (state.tabId) chrome.tabs.reload(state.tabId);
     if (state.filter === "cookies") setTimeout(loadCookies, 1500);
+    if (state.filter === "storage") setTimeout(loadStorage, 1500);
   });
 
   const clearButton = $("#clearButton");
@@ -1328,6 +1363,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelectorAll(".filter").forEach((filter) => filter.classList.toggle("active", filter === button));
     state.filter = button.dataset.filter;
     if (state.filter === "cookies") { loadCookies(); return; }
+    if (state.filter === "storage") { loadStorage(); return; }
     renderEvents();
   }));
 

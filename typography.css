@@ -7,7 +7,7 @@
 .primary-button{font-size:12px;height:34px}
 .statusbar{height:42px}
 .gtm-badge,.event-count{font-size:12px}
-.sidebar{width:276px}
+.sidebar{width:304px}
 .list-tools{padding:12px}
 .search-box{height:36px}
 .search-box input{font-size:12px}
@@ -73,3 +73,4 @@
 @media (max-width:420px){.master-label{display:none}.top-actions{gap:2px}.top-actions .icon-button{width:28px;height:28px;padding:4px}.topbar{padding-inline:8px}}
 @media (max-width:380px){.side-panel .brand strong{font-size:13px}.top-actions .icon-button{width:26px;height:26px;padding:3px}.master-switch{transform:scale(.9)}}
 @media (max-width:340px){.top-actions{gap:0}.topbar{padding-inline:6px}}
+.filters{gap:4px}.filters .filter{font-size:10.5px;padding-inline:5px}

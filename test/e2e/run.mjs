@@ -124,6 +124,16 @@ try {
   await sleep(800);
   assert.strictEqual(await evaluate(extSession, `chrome.cookies.get({url: "${BASE}/", name: "_fbp"}).then((c) => c === null)`), true, "Delete cookie should remove it");
 
+  // Storage viewer lists localStorage keys (with parsed JSON) and Delete removes one
+  await evaluate(pageSession, `localStorage.setItem("cart_state", JSON.stringify({count: 2, ok: true}))`);
+  await evaluate(extSession, `document.querySelector('.filter[data-filter="storage"]').click()`);
+  await sleep(800);
+  assert.strictEqual(await evaluate(extSession, `document.querySelector(".event-row .event-name")?.textContent + "|" + document.querySelector(".event-row .event-meta")?.textContent`), "cart_state|localStorage · 21 chars");
+  assert.deepStrictEqual(await evaluate(extSession, `[...document.querySelectorAll(".kv-section h2")].map((h) => h.textContent)`), ["STORAGE", "PARSED"]);
+  await evaluate(extSession, `document.getElementById("deleteCookieBtn").click()`);
+  await sleep(800);
+  assert.strictEqual(await evaluate(pageSession, `localStorage.getItem("cart_state")`), null, "Delete should remove the localStorage key");
+
   // Clear cache button clears the site's cached files and reports it
   await evaluate(extSession, `document.getElementById("clearCacheButton").click()`);
   await sleep(600);
