@@ -43,3 +43,5 @@
 .empty-state b{font-size:14px}
 .empty-symbol{font-size:28px}
 .toast{font-size:12px;padding:8px 13px}
+
+.filters .filter{flex:1;height:28px}

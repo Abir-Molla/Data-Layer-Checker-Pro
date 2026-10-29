@@ -48,7 +48,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     extensionEnabled: true,
     settings: {},
     selectedId: null,
-    filter: "all",
+    filter: "dataLayer",
     query: "",
     collapsed: new Set(),
     copied: new Set()
