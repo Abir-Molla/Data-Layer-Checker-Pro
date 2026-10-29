@@ -10,6 +10,9 @@
 .card--table[data-dlpro-collapsed] .card-actions{visibility:hidden}
 .dlpro-showhide{margin-left:14px;color:#1a73e8;cursor:pointer;font-size:inherit;text-decoration:none}
 .dlpro-showhide:hover{text-decoration:underline}
+.dlpro-edit-var{display:inline-grid;place-items:center;align-self:stretch;width:40px;margin-left:-1px;padding:0;border:1px solid #dadce0;border-radius:0 4px 4px 0;background:#f8f9fa;color:#5f6368;cursor:pointer}
+.dlpro-edit-var:hover{background:#e8eaed;color:#1a73e8}
+.dlpro-edit-var svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin:0 2px 0 -4px;padding:0;border:0;border-radius:50%;color:#5f6368;background:transparent;cursor:pointer;vertical-align:middle;outline:none}
 .dlpro-copy-id:hover{background:rgba(60,64,67,.1)}
 .dlpro-copy-id:focus-visible{background:rgba(60,64,67,.14)}
@@ -103,10 +106,54 @@
     }
   }
 
+  // Variable quick edit: a pencil beside any field that holds a {{Variable}}. It opens that variable in a new tab,
+  // so the tag you are editing is left untouched.
+  const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>';
+  const PENDING_KEY = "dlpro_open_variable";
+  const variableName = (value) => /\{\{([^{}]+)\}\}/.exec(value || "")?.[1].trim() || "";
+
+  function addEditButtons() {
+    for (const input of document.querySelectorAll("gtm-tag-editor input.wd-text-input, gtm-veditor input.wd-text-input, gtm-veditor textarea")) {
+      const btn = input.parentElement?.querySelector(".gtm-text-input__variable-btn");
+      const name = variableName(input.value);
+      const existing = input.parentElement?.querySelector(".dlpro-edit-var");
+      if (!btn || !name) { existing?.remove(); continue; }
+      if (existing) { existing.dataset.name = name; continue; }
+      const pencil = document.createElement("button");
+      pencil.type = "button";
+      pencil.className = "dlpro-edit-var";
+      pencil.dataset.name = name;
+      pencil.title = "Open this variable in a new tab";
+      pencil.setAttribute("aria-label", "Open this variable in a new tab");
+      pencil.innerHTML = PENCIL;
+      pencil.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const url = location.href.replace(/(#\/container\/accounts\/\d+\/containers\/\d+\/workspaces\/\d+).*/, "$1/variables");
+        chrome.storage.local.set({[PENDING_KEY]: {name: pencil.dataset.name, at: Date.now()}}).then(() => window.open(url, "_blank"));
+      });
+      btn.after(pencil);
+    }
+  }
+
+  // In the tab opened above: open the requested variable once its row is on screen
+  async function openPendingVariable() {
+    if (!/\/variables$/.test(location.hash)) return;
+    const {[PENDING_KEY]: pending} = await chrome.storage.local.get(PENDING_KEY);
+    if (!pending) return;
+    if (Date.now() - pending.at > 30000) { chrome.storage.local.remove(PENDING_KEY); return; }
+    const link = [...document.querySelectorAll("table.gtm-multiselect-table tbody tr a")].find((a) => a.textContent.trim() === pending.name);
+    if (!link) return;
+    chrome.storage.local.remove(PENDING_KEY);
+    link.click();
+  }
+
   function scan() {
     if (!on) return;
     addCopyButton();
     foldBuiltIns();
+    addEditButtons();
+    openPendingVariable();
     document.querySelectorAll(".card--table").forEach(augment);
   }
 
@@ -114,7 +161,7 @@
     on = enabled;
     document.getElementById(STYLE_ID)?.remove();
     if (!enabled) {
-      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id").forEach((el) => el.remove());
+      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id, .dlpro-edit-var").forEach((el) => el.remove());
       document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
       document.querySelectorAll(".dlpro-showhide").forEach((el) => el.remove());
       document.querySelectorAll(".card--table[data-dlpro-bound]").forEach((card) => { card.removeAttribute("data-dlpro-collapsed"); delete card.dataset.dlproBound; });
