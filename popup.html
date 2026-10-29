@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DataLayer Checker Pro</title>
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'self'">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="typography.css">
+  <script src="theme-init.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" class="brand-icon">
+        <div class="brand-details">
+          <strong>DataLayer Checker <span>Pro</span></strong>
+          <div class="domain-row">
+            <small id="pageHost">Current tab</small>
+          </div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="master-toggle-wrap" id="masterToggleWrap" title="Toggle extension on / off">
+          <label class="master-switch" for="masterToggle">
+            <input type="checkbox" id="masterToggle" checked>
+            <span class="master-slider"></span>
+          </label>
+          <span id="masterToggleLabel" class="master-label">ON</span>
+        </div>
+        <button id="clearButton" class="icon-button" title="Clear captured events" aria-label="Clear captured events">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/>
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            <line x1="10" x2="10" y1="11" y2="17"/>
+            <line x1="14" x2="14" y1="11" y2="17"/>
+          </svg>
+        </button>
+        <button id="themeButton" class="icon-button" title="Toggle dark mode" aria-label="Toggle dark mode">
+          <svg class="sun-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2"/>
+            <path d="M12 20v2"/>
+            <path d="m4.93 4.93 1.41 1.41"/>
+            <path d="m17.66 17.66 1.41 1.41"/>
+            <path d="M2 12h2"/>
+            <path d="M20 12h2"/>
+            <path d="m6.34 17.66-1.41 1.41"/>
+            <path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <svg class="moon-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <button id="settingsButton" class="icon-button" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <section id="settingsPanel" class="settings-panel" hidden>
+      <div class="settings-grid">
+        <!-- Left Column: Shopify Events, Parameters & Save -->
+        <div class="settings-col settings-left-col">
+          <div class="setting-line">
+            <div>
+              <b>Shopify Customer Events</b>
+              <small>Capture Shopify analytics events where available</small>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="shopifyToggle">
+              <span></span>
+            </label>
+          </div>
+
+          <div class="highlight-group">
+            <div class="setting-line highlight-setting">
+              <div>
+                <b>Highlight key parameters</b>
+                <small>Comma separated parameter names</small>
+              </div>
+            </div>
+            <input id="highlightInput" class="highlight-input" placeholder="items, ecommerce, user_data, cart_state">
+            <button id="saveSettingsBtn" class="text-button save-settings-btn">Save settings</button>
+          </div>
+        </div>
+
+        <!-- Right Column: GTM Preview Loader -->
+        <div class="settings-col settings-right-col">
+          <div class="gtm-form">
+            <b class="gtm-form-title">GTM Preview Loader</b>
+            <small>Load your GTM container on this site for preview &amp; testing.</small>
+            <label for="gtmWebsite" class="gtm-field-label">Website</label>
+            <input id="gtmWebsite" class="gtm-field" placeholder="https://example.com" spellcheck="false" autocomplete="off">
+            <label for="gtmCodeInput" class="gtm-field-label">GTM code</label>
+            <textarea id="gtmCodeInput" class="gtm-field gtm-code" placeholder="Paste GTM code here (GTM → Admin → Install Google Tag Manager)" spellcheck="false"></textarea>
+            <div class="gtm-actions">
+              <button id="injectButton" class="primary-button">Save &amp; Inject</button>
+              <button id="removeGtmButton" class="primary-button remove-mode" hidden>Remove</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <span>Powered by</span>
+        <a id="authorLink" href="https://abirmolla.com" target="_blank" rel="noopener noreferrer" class="author-link">Abir Molla</a>
+      </div>
+    </section>
+    <div class="statusbar">
+      <button id="gtmBadge" class="gtm-badge" title="Click to copy GTM ID" aria-label="Click to copy GTM ID">
+        <span class="status-dot"></span>
+        <span id="gtmText">GTM not detected</span>
+        <span class="copy-icon-wrap" aria-hidden="true">
+          <svg class="copy-default" viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M13 5V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H5"/></svg>
+          <svg class="copy-success" viewBox="0 0 20 20"><path d="m4 10 4 4 8-8"/></svg>
+        </span>
+      </button>
+      <div class="event-count"><span id="eventCount">0</span> events</div>
+    </div>
+    <div id="disabledBanner" class="disabled-banner" hidden>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+      </svg>
+      <span>Extension is paused. Event tracking and injections are disabled to save browser resources.</span>
+    </div>
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="list-tools">
+          <div class="search-box"><svg viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13 13 4 4"/></svg><input id="searchInput" placeholder="Search events or data" aria-label="Search events or data"></div>
+          <div class="filters" role="tablist" aria-label="Event type filter">
+            <button class="filter active" data-filter="all">All</button><button class="filter" data-filter="dataLayer">DataLayer</button><button class="filter" data-filter="gtm">GTM</button><button class="filter" data-filter="shopify">Shopify</button>
+          </div>
+        </div>
+        <div id="eventsList" class="events-list" role="listbox" aria-label="Captured events"></div>
+      </aside>
+      <section class="details">
+        <div class="detail-toolbar">
+          <div class="selected-title"><h1 id="selectedName">Waiting for events</h1></div>
+          <div class="detail-actions">
+            <button id="copyEventNameBtn" data-action="copy-name" class="action-button" disabled><svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M13 5V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H5"/></svg><span>Copy event name</span></button>
+            <button id="copyEventJsonBtn" data-action="copy-json" class="action-button" disabled><svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M13 5V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H5"/></svg><span>Copy JSON</span></button>
+          </div>
+        </div>
+        <div class="tree-tools"><span>EVENT PARAMETERS</span><div><button id="expandAll" class="mini-button">Expand all</button><button id="collapseAll" class="mini-button">Collapse all</button></div></div>
+        <div id="jsonTree" class="json-tree"><div class="empty-state"><div class="empty-symbol">{ }</div><b>No events captured yet</b><span>Interact with the page to see dataLayer and Shopify events here.</span></div></div>
+      </section>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

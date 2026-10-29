@@ -1,0 +1,45 @@
+/* Larger type scale inspired by the reference checker extensions. */
+.brand strong{font-size:18px}
+.brand small{font-size:12px}
+.settings-panel b,.gtm-form label{font-size:13px}
+.setting-line small,.gtm-form small,.text-button,.settings-footer,.gtm-helper-text{font-size:11px}
+.gtm-row input,.highlight-input{font-size:13px;height:34px}
+.primary-button{font-size:12px;height:34px}
+.statusbar{height:42px}
+.gtm-badge,.event-count{font-size:12px}
+.sidebar{width:250px}
+.list-tools{padding:12px}
+.search-box{height:36px}
+.search-box input{font-size:12px}
+.filter{height:25px;font-size:11px;padding-inline:9px}
+.event-row{height:44px}
+.event-index{font-size:11px}
+.event-name{font-size:12px}
+.detail-toolbar{height:54px}
+.selected-title h1{font-size:16px}
+.action-button{height:32px;font-size:11px;padding-inline:10px;font-weight:650}
+.selected-title{gap:0}
+.text-button{font-size:13px}
+.key-highlight{background:var(--highlight-bg, rgba(37, 99, 235, 0.06))!important;border:1px solid var(--highlight-outer-border, rgba(191, 219, 254, 0.8))!important;border-left:3.5px solid var(--highlight-border, #2563eb)!important;border-radius:0 6px 6px 0!important;padding:3px 8px 3px 6px!important;margin:2px 0!important;box-shadow:none!important}
+.dark .key-highlight,:root.dark .key-highlight{background:var(--highlight-bg, rgba(59, 130, 246, 0.12))!important;border:1px solid var(--highlight-outer-border, rgba(30, 58, 138, 0.4))!important;border-left:3.5px solid var(--highlight-border, #3b82f6)!important}
+.json-key.important{color:var(--json-key-important, #1e3a8a);font-weight:600!important}
+.dark .json-key.important,:root.dark .json-key.important{color:var(--json-key-important, #93c5fd)!important}
+.tree-tools{height:36px;font-size:10px}
+.mini-button{font-size:11px}
+.json-tree{font-size:13px;line-height:1.45;padding:12px 14px 20px}
+.json-row{min-height:24px;gap:4px;padding:1px 4px;margin:0.5px 0}
+.json-key{flex:none;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.json-value.string{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.json-row.url-row{display:block;white-space:normal}
+.url-row .json-key{display:block}
+.url-row .json-value.string{display:inline;white-space:normal}
+.url-row .copy-param{display:inline-grid;vertical-align:middle;margin-left:4px}
+.json-toggle{height:20px;width:18px}
+.copy-param{height:22px;width:22px;margin-left:0;padding:0;align-self:center;place-items:center;line-height:0}
+.copy-param svg{height:12px;width:12px;display:block}
+.top-actions .icon-button svg{height:18px;width:18px}
+.top-actions #settingsButton svg{height:18px;width:18px}
+.no-events,.empty-state span{font-size:12px}
+.empty-state b{font-size:14px}
+.empty-symbol{font-size:28px}
+.toast{font-size:12px;padding:8px 13px}

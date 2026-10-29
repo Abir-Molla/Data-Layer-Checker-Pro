@@ -1,0 +1,1129 @@
+let copyNameTimer = null;
+let copyJsonTimer = null;
+
+function resetActionButtons() {
+  if (typeof copyNameTimer !== "undefined" && copyNameTimer) clearTimeout(copyNameTimer);
+  if (typeof copyJsonTimer !== "undefined" && copyJsonTimer) clearTimeout(copyJsonTimer);
+  const copyNameBtn = document.getElementById("copyEventNameBtn") || document.getElementById("copyName") || document.querySelector('[data-action="copy-name"]');
+  const copyJsonBtn = document.getElementById("copyEventJsonBtn") || document.getElementById("copyJson") || document.querySelector('[data-action="copy-json"]');
+  if (copyNameBtn) {
+    copyNameBtn.classList.remove("copied");
+    const span = copyNameBtn.querySelector("span");
+    if (span) {
+      span.textContent = "Copy event name";
+    } else {
+      copyNameBtn.textContent = "Copy event name";
+    }
+    copyNameBtn.title = "Copy event name";
+    copyNameBtn.setAttribute("aria-label", "Copy event name");
+  }
+  if (copyJsonBtn) {
+    copyJsonBtn.classList.remove("copied");
+    const span = copyJsonBtn.querySelector("span");
+    if (span) {
+      span.textContent = "Copy JSON";
+    } else {
+      copyJsonBtn.textContent = "Copy JSON";
+    }
+    copyJsonBtn.title = "Copy JSON";
+    copyJsonBtn.setAttribute("aria-label", "Copy JSON");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const $ = (selector) => document.querySelector(selector);
+  const eventsList = $("#eventsList");
+  const tree = $("#jsonTree");
+  const state = {
+    tabId: null,
+    domain: "",
+    events: [],
+    gtmId: "",
+    injectedGtmId: "",
+    injectedCode: "",
+    isInjected: false,
+    extensionEnabled: true,
+    settings: {},
+    selectedId: null,
+    filter: "all",
+    query: "",
+    collapsed: new Set(),
+    copied: new Set()
+  };
+
+  function updateMasterToggleUI(enabled) {
+    const masterToggle = $("#masterToggle");
+    const masterToggleLabel = $("#masterToggleLabel");
+    const masterToggleWrap = $("#masterToggleWrap");
+    const disabledBanner = $("#disabledBanner");
+    const app = $(".app");
+
+    if (masterToggle) masterToggle.checked = enabled;
+    if (masterToggleLabel) masterToggleLabel.textContent = enabled ? "ON" : "OFF";
+    if (masterToggleWrap) {
+      masterToggleWrap.classList.toggle("is-off", !enabled);
+      masterToggleWrap.title = enabled ? "Extension is active (ON). Click to pause." : "Extension is paused (OFF). Click to resume.";
+    }
+    if (disabledBanner) disabledBanner.hidden = enabled;
+    if (app) app.classList.toggle("extension-paused", !enabled);
+  }
+
+  let toastTimer;
+  let gtmCopyTimer;
+
+  const COPY_ICON_SVG = '<svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M13 5V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H5"/></svg>';
+  const CHECK_ICON_SVG = '<svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-8"/></svg>';
+
+  const friendlyName = (name = "Data Push") => ({
+    "gtm.js": "Container Loaded",
+    "gtm.dom": "DOM Ready",
+    "gtm.load": "Window Loaded",
+    "gtm.click": "Click",
+    "gtm.linkClick": "Link Click",
+    "gtm.formSubmit": "Form Submit",
+    "gtm.historyChange": "History Change",
+    "gtm.scrollDepth": "Scroll Depth"
+  })[name] || name;
+
+  const isGtm = (event) => /^gtm\./.test(event?.eventName || event?.name || event?.event || "");
+  
+  const safeStringify = (value) => {
+    try {
+      return JSON.stringify(value);
+    } catch (_) {
+      return String(value);
+    }
+  };
+
+  function getEventDedupKey(event) {
+    if (!event) return null;
+    const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
+    const src = event.sourceType || "dataLayer";
+    const name = event.eventName || event.name || event.event || (payload && (payload.event || payload.name)) || "Data Push";
+
+    if (src === "shopify" && payload && typeof payload === "object") {
+      const sId = payload.id || payload.clientId || payload.data?.id;
+      if (sId) return `shopify:${name}:${sId}`;
+      const ts = payload.timestamp || event.timestamp || "";
+      const dataStr = safeStringify(payload.data || payload);
+      return `shopify:${name}:${ts}_${dataStr}`;
+    }
+
+    if (src === "dataLayer" && payload && typeof payload === "object") {
+      if (payload["gtm.uniqueEventId"] !== undefined) {
+        return `dataLayer:${name}:${payload["gtm.uniqueEventId"]}`;
+      }
+      if (payload["gtm.start"] !== undefined) {
+        return `dataLayer:${name}:${payload["gtm.start"]}`;
+      }
+      const ts = payload.timestamp || event.timestamp || "";
+      return `dataLayer:${name}:${ts}_${safeStringify(payload)}`;
+    }
+
+    return `${src}:${name}:${safeStringify(payload || {})}`;
+  }
+
+  function deduplicateAndSequence(eventsArray = []) {
+    const valid = (eventsArray || []).filter((e) => e && (e.eventName || e.name || e.event));
+    const seen = new Set();
+    const unique = [];
+    for (const ev of valid) {
+      const key = getEventDedupKey(ev);
+      if (!key || !seen.has(key)) {
+        if (key) seen.add(key);
+        unique.push(ev);
+      }
+    }
+    for (let i = 0; i < unique.length; i++) {
+      unique[i].sequence = i + 1;
+    }
+    return unique;
+  }
+
+  async function send(message) {
+    try {
+      return await chrome.runtime.sendMessage(message);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function toast(message) {
+    const element = $("#toast");
+    if (!element) return;
+    element.textContent = message;
+    element.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => element.classList.remove("show"), 1700);
+  }
+
+  async function copyTextToClipboard(text) {
+    if (typeof text !== "string") {
+      text = safeStringify(text);
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) {}
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.append(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    if (!copied) throw new Error("Clipboard write failed");
+    return true;
+  }
+
+  async function copyText(text, button, key) {
+    try {
+      await copyTextToClipboard(text);
+      if (key) {
+        state.copied.add(key);
+        // LRU cap: evict oldest entry once the Set exceeds 200 tracked paths
+        if (state.copied.size > 200) {
+          state.copied.delete(state.copied.values().next().value);
+        }
+      }
+      if (button) {
+        button.classList.add("copied");
+        const icon = button.querySelector("svg");
+        if (icon) icon.outerHTML = CHECK_ICON_SVG;
+        button.setAttribute("aria-label", "Copied");
+      }
+      toast("Copied to clipboard");
+    } catch (_) {
+      toast("Could not copy. Check clipboard permission.");
+    }
+  }
+
+
+  function selectedEvent() {
+    if (state.selectedId === null || state.selectedId === undefined) return null;
+    return state.events.find((event) => String(event.id) === String(state.selectedId)) || null;
+  }
+
+  function filteredEvents() {
+    const query = state.query.toLowerCase();
+    return state.events.filter((event) => {
+      if (state.filter === "dataLayer" && (event.sourceType !== "dataLayer" || isGtm(event))) return false;
+      if (state.filter === "gtm" && !isGtm(event)) return false;
+      if (state.filter === "shopify" && event.sourceType !== "shopify") return false;
+      if (!query) return true;
+      const rawName = event.eventName || event.name || event.event || "";
+      const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
+      return rawName.toLowerCase().includes(query) || safeStringify(payload).toLowerCase().includes(query);
+    });
+  }
+
+
+  function setInjectButtonMode(isInjected) {
+    state.isInjected = Boolean(isInjected);
+    const button = $("#injectButton");
+    const removeButton = $("#removeGtmButton");
+    if (removeButton) removeButton.hidden = !state.isInjected;
+    if (!button) return;
+    button.textContent = state.isInjected ? "Update" : "Save & Inject";
+    button.title = state.isInjected ? "Save changes and re-inject GTM code" : "Save GTM code for this site and inject it";
+  }
+
+  // Accepts "example.com", "www.example.com" or a full URL; returns the host without "www."
+  function parseWebsite(raw = "") {
+    const value = raw.trim();
+    if (!value) return "";
+    try {
+      const host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`).hostname;
+      return /^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+)$/i.test(host) ? host.toLowerCase().replace(/^www\./, "") : "";
+    } catch (_) {
+      return "";
+    }
+  }
+  const currentHost = () => (state.domain || "").toLowerCase().replace(/^www\./, "");
+
+  // Accepts the snippet from GTM → Admin → Install Google Tag Manager (with or without
+  // <script> tags / HTML comments) and returns the plain JS plus its container ID.
+  // GTM's newer snippet loads gtm.js with <script async src="…?id=GTM-…">: that tag has no inline
+  // code, so it becomes a small loader that adds the same script (2026-10-29).
+  function parseGtmSnippet(raw = "") {
+    const text = raw.replace(/<!--[\s\S]*?-->/g, "").replace(/<noscript[\s\S]*?<\/noscript>/gi, "");
+    const blocks = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].map(([, attrs, body]) => {
+      const src = (attrs.match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
+      if (src && /^https:\/\//i.test(src)) {
+        return `(function(){var s=document.createElement("script");s.async=true;s.src=${JSON.stringify(src)};(document.head||document.documentElement).appendChild(s);})();`;
+      }
+      return body.trim();
+    }).filter(Boolean);
+    if (!blocks.length && /<[a-z!\/]/i.test(text)) return {error: "Paste the GTM <script> code from your container's install page."};
+    const code = (blocks.length ? blocks.join("\n") : text).trim();
+    if (!code) return {error: "Paste your GTM container code first."};
+    const gtmId = (code.match(/GTM-[A-Z0-9]{4,16}/i) || [""])[0].toUpperCase();
+    if (!gtmId) return {error: "Couldn't find a GTM container ID (GTM-XXXXXX) in this code."};
+    if (!/gtm\.js/.test(code)) return {error: "Paste the full GTM code snippet, not just the container ID."};
+    return {code, gtmId};
+  }
+
+  function renderEvents() {
+    state.events = deduplicateAndSequence(state.events);
+    const visible = filteredEvents().slice().reverse();
+    eventsList.replaceChildren();
+    $("#eventCount").textContent = String(state.events.length);
+
+    if (!visible.length) {
+      const empty = document.createElement("div");
+      empty.className = "no-events";
+      empty.textContent = state.events.length ? "No events match this search or filter." : "No events yet. Interact with the page to start capturing.";
+      eventsList.append(empty);
+      if (state.selectedId && !state.events.some((event) => String(event.id) === String(state.selectedId))) {
+        state.selectedId = null;
+      }
+      renderDetails();
+      return;
+    }
+
+    if (!state.selectedId || !visible.some((event) => String(event.id) === String(state.selectedId))) {
+      state.selectedId = visible[0].id;
+    }
+
+    for (const event of visible) {
+      const isSelected = String(event.id) === String(state.selectedId);
+      const button = document.createElement("button");
+      button.className = `event-row${isSelected ? " selected" : ""}`;
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", String(isSelected));
+
+      const index = document.createElement("span");
+      index.className = "event-index";
+      index.textContent = String(event.sequence || (state.events.indexOf(event) + 1));
+
+      const rawName = event.eventName || event.name || event.event || "Data Push";
+      const name = document.createElement("span");
+      name.className = "event-name";
+      name.textContent = friendlyName(rawName);
+      name.title = rawName;
+
+      button.append(index, name);
+      button.addEventListener("click", () => {
+        state.selectedId = event.id;
+        renderEvents();
+      });
+      eventsList.append(button);
+    }
+    renderDetails();
+  }
+
+  function copyButton(path, copiedKey) {
+    const button = document.createElement("button");
+    button.className = "copy-param";
+    button.title = "Copy parameter path";
+    button.setAttribute("aria-label", "Copy parameter path");
+    button.innerHTML = COPY_ICON_SVG;
+    if (state.copied.has(copiedKey)) {
+      button.classList.add("copied");
+      button.innerHTML = CHECK_ICON_SVG;
+    }
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      copyText(path, button, copiedKey);
+    });
+    return button;
+  }
+
+  function addValue(row, value) {
+    const span = document.createElement("span");
+    if (value === null) {
+      span.className = "json-value null";
+      span.textContent = "null";
+    } else if (value === undefined) {
+      span.className = "json-value null";
+      span.textContent = "undefined";
+    } else if (typeof value === "string") {
+      span.className = "json-value string";
+      span.textContent = JSON.stringify(value);
+    } else if (typeof value === "number") {
+      span.className = "json-value number";
+      span.textContent = Number.isFinite(value) ? String(value) : "null";
+    } else if (typeof value === "boolean") {
+      span.className = "json-value boolean";
+      span.textContent = String(value);
+    } else {
+      span.className = "json-value";
+      span.textContent = String(value);
+    }
+    row.append(span);
+  }
+
+  let importantKeys = new Set();
+
+  function makeTreeNode(key, value, path, depth, isLast, eventId) {
+    try {
+      const isObject = value !== null && typeof value === "object";
+      const isString = typeof value === "string";
+      const isLongValue = isString && (value.length > 35 || value.startsWith("http://") || value.startsWith("https://") || value.includes("\n"));
+
+      const row = document.createElement("div");
+      row.className = "json-row json-kv-row";
+      const isHighlighted = importantKeys.has(String(key).toLowerCase());
+      if (isHighlighted) row.classList.add("key-highlight");
+
+      const trailingComma = isLast ? "" : ",";
+
+      if (!isObject) {
+        const spacer = document.createElement("span");
+        spacer.className = "tree-toggle-spacer";
+        row.append(spacer);
+
+        if (isLongValue) {
+          row.classList.add("long-val-row");
+
+          const keySpan = document.createElement("span");
+          keySpan.className = `json-key${isHighlighted ? " important" : ""}`;
+          keySpan.textContent = `${JSON.stringify(String(key))}:`;
+          row.append(keySpan);
+
+          row.append(copyButton(path, `${eventId}:${path}`));
+
+          const valWrap = document.createElement("div");
+          valWrap.className = "json-value-multiline json-value-long";
+          const valSpan = document.createElement("span");
+          valSpan.className = "json-value string";
+          valSpan.textContent = JSON.stringify(value);
+          valWrap.append(valSpan);
+
+          if (trailingComma) {
+            const comma = document.createElement("span");
+            comma.className = "json-comma";
+            comma.textContent = trailingComma;
+            valWrap.append(comma);
+          }
+
+          row.append(valWrap);
+        } else {
+          const keySpan = document.createElement("span");
+          keySpan.className = `json-key${isHighlighted ? " important" : ""}`;
+          keySpan.textContent = `${JSON.stringify(String(key))}: `;
+          row.append(keySpan);
+
+          addValue(row, value);
+
+          if (trailingComma) {
+            const comma = document.createElement("span");
+            comma.className = "json-comma";
+            comma.textContent = trailingComma;
+            row.append(comma);
+          }
+
+          row.append(copyButton(path, `${eventId}:${path}`));
+        }
+
+        return row;
+      }
+
+      const isArray = Array.isArray(value);
+      const opening = isArray ? "[" : "{";
+      const closing = isArray ? "]" : "}";
+      const entries = isArray ? value.map((item, index) => [index, item]) : Object.entries(value);
+
+      const toggle = document.createElement("button");
+      toggle.className = "tree-toggle";
+      toggle.title = "Collapse parameter";
+      toggle.setAttribute("aria-label", "Collapse parameter");
+      toggle.innerHTML = '<svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg>';
+      row.append(toggle);
+
+      const keySpan = document.createElement("span");
+      keySpan.className = `json-key${isHighlighted ? " important" : ""}`;
+      keySpan.textContent = `${JSON.stringify(String(key))}: `;
+      row.append(keySpan);
+
+      const openBracketSpan = document.createElement("span");
+      openBracketSpan.className = "json-bracket";
+      openBracketSpan.textContent = opening;
+
+      const collapsedPreview = document.createElement("span");
+      collapsedPreview.className = "json-collapsed-preview";
+      collapsedPreview.hidden = true;
+      collapsedPreview.innerHTML = `<span class="json-bracket">${opening}</span><span class="json-collapsed-dots">....</span><span class="json-bracket">${closing}</span><span class="json-comma">${trailingComma}</span>`;
+
+      row.append(openBracketSpan, collapsedPreview);
+      row.append(copyButton(path, `${eventId}:${path}`));
+
+      const childWrap = document.createElement("div");
+      childWrap.className = "json-object";
+
+      const closedRow = document.createElement("div");
+      closedRow.className = "json-row json-bracket-row";
+      const closedSpacer = document.createElement("span");
+      closedSpacer.className = "tree-toggle-spacer";
+      const closingBracketSpan = document.createElement("span");
+      closingBracketSpan.className = "json-bracket";
+      closingBracketSpan.textContent = closing;
+      closedRow.append(closedSpacer, closingBracketSpan);
+      if (trailingComma) {
+        const closingComma = document.createElement("span");
+        closingComma.className = "json-comma";
+        closingComma.textContent = trailingComma;
+        closedRow.append(closingComma);
+      }
+
+      if (depth >= 14) {
+        const limit = document.createElement("div");
+        limit.className = "json-row json-value null";
+        limit.textContent = "[Maximum display depth]";
+        childWrap.append(limit);
+      } else {
+        for (let i = 0; i < entries.length; i++) {
+          const [childKey, childValue] = entries[i];
+          const childPath = `${path}.${childKey}`;
+          const isChildLast = (i === entries.length - 1);
+          childWrap.append(makeTreeNode(childKey, childValue, childPath, depth + 1, isChildLast, eventId));
+        }
+      }
+
+      function updateCollapseState(isCollapsed) {
+        toggle.classList.toggle("collapsed", isCollapsed);
+        childWrap.hidden = isCollapsed;
+        closedRow.hidden = isCollapsed;
+        openBracketSpan.hidden = isCollapsed;
+        collapsedPreview.hidden = !isCollapsed;
+        toggle.title = isCollapsed ? "Expand parameter" : "Collapse parameter";
+        toggle.setAttribute("aria-label", isCollapsed ? "Expand parameter" : "Collapse parameter");
+      }
+
+      toggle.addEventListener("click", () => {
+        const willCollapse = !toggle.classList.contains("collapsed");
+        updateCollapseState(willCollapse);
+        if (willCollapse) state.collapsed.add(path);
+        else state.collapsed.delete(path);
+      });
+
+      if (state.collapsed.has(path)) {
+        updateCollapseState(true);
+      }
+
+      const fragment = document.createDocumentFragment();
+      fragment.append(row, childWrap, closedRow);
+      return fragment;
+    } catch (err) {
+      console.error("Error rendering tree node:", err);
+      const fallback = document.createElement("div");
+      fallback.className = "json-row";
+      fallback.textContent = `${String(key)}: ${String(value)}`;
+      return fallback;
+    }
+  }
+
+  function getAllExpandablePaths(obj, prefix = "") {
+    const paths = [];
+    if (obj !== null && typeof obj === "object") {
+      const entries = Array.isArray(obj) ? obj.map((item, index) => [index, item]) : Object.entries(obj);
+      for (const [k, v] of entries) {
+        const p = prefix ? `${prefix}.${k}` : String(k);
+        if (v !== null && typeof v === "object") {
+          paths.push(p);
+          paths.push(...getAllExpandablePaths(v, p));
+        }
+      }
+    }
+    return paths;
+  }
+
+  function renderDetails() {
+    try {
+      resetActionButtons();
+      importantKeys = new Set((state.settings.highlightKeys || ["items", "ecommerce", "user_data", "cart_state"]).map((item) => String(item).toLowerCase()));
+      const event = selectedEvent();
+      const title = $("#selectedName");
+      const copyName = $("#copyEventNameBtn") || $("#copyName") || $('[data-action="copy-name"]');
+      const copyJson = $("#copyEventJsonBtn") || $("#copyJson") || $('[data-action="copy-json"]');
+      tree.replaceChildren();
+
+      if (!event) {
+        if (title) title.textContent = "Waiting for events";
+        if (copyName) copyName.disabled = true;
+        if (copyJson) copyJson.disabled = true;
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.innerHTML = '<div class="empty-symbol">{ }</div><b>No events captured yet</b><span>Interact with the page to see dataLayer and Shopify events here.</span>';
+        tree.append(empty);
+        return;
+      }
+
+      const rawName = event.eventName || event.name || event.event || (typeof event.payload === "object" && event.payload?.event) || "Data Push";
+      if (title) {
+        title.textContent = friendlyName(rawName);
+        title.title = rawName;
+      }
+      if (copyName) copyName.disabled = false;
+      if (copyJson) copyJson.disabled = false;
+
+      const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
+
+      if (payload === null || typeof payload !== "object") {
+        const row = document.createElement("div");
+        row.className = "json-row json-kv-row";
+        addValue(row, payload);
+        tree.append(row);
+        return;
+      }
+
+      const isArray = Array.isArray(payload);
+      const opening = isArray ? "[" : "{";
+      const closing = isArray ? "]" : "}";
+      let entries = isArray ? payload.map((item, index) => [index, item]) : Object.entries(payload);
+      if (!isArray) entries = entries.sort(([a], [b]) => (a === "event" ? -1 : b === "event" ? 1 : 0));
+
+      if (!entries.length) {
+        const line = document.createElement("div");
+        line.className = "json-row json-bracket";
+        line.textContent = `${opening} ${closing}`;
+        tree.append(line);
+        return;
+      }
+
+      const rootRow = document.createElement("div");
+      rootRow.className = "json-row root-row json-kv-row";
+
+      const rootToggle = document.createElement("button");
+      rootToggle.className = "tree-toggle root-toggle";
+      rootToggle.title = "Collapse root object";
+      rootToggle.setAttribute("aria-label", "Collapse root object");
+      rootToggle.innerHTML = '<svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg>';
+      rootRow.append(rootToggle);
+
+      const rootOpenBracket = document.createElement("span");
+      rootOpenBracket.className = "json-bracket";
+      rootOpenBracket.textContent = opening;
+
+      const rootCollapsedPreview = document.createElement("span");
+      rootCollapsedPreview.className = "json-collapsed-preview";
+      rootCollapsedPreview.hidden = true;
+      rootCollapsedPreview.innerHTML = `<span class="json-bracket">${opening}</span><span class="json-collapsed-dots">....</span><span class="json-bracket">${closing}</span>`;
+
+      rootRow.append(rootOpenBracket, rootCollapsedPreview);
+      rootRow.append(copyButton("", `${event.id}:root`));
+
+      const rootChildWrap = document.createElement("div");
+      rootChildWrap.className = "json-object root-object";
+
+      for (let i = 0; i < entries.length; i++) {
+        const [key, value] = entries[i];
+        const isLast = (i === entries.length - 1);
+        rootChildWrap.append(makeTreeNode(key, value, String(key), 0, isLast, event.id));
+      }
+
+      const rootClosingRow = document.createElement("div");
+      rootClosingRow.className = "json-row json-bracket-row root-closing";
+      const rootClosingBracket = document.createElement("span");
+      rootClosingBracket.className = "json-bracket";
+      rootClosingBracket.textContent = closing;
+      rootClosingRow.append(rootClosingBracket);
+
+      function updateRootCollapse(isCollapsed) {
+        rootToggle.classList.toggle("collapsed", isCollapsed);
+        rootChildWrap.hidden = isCollapsed;
+        rootClosingRow.hidden = isCollapsed;
+        rootOpenBracket.hidden = isCollapsed;
+        rootCollapsedPreview.hidden = !isCollapsed;
+        rootToggle.title = isCollapsed ? "Expand root object" : "Collapse root object";
+        rootToggle.setAttribute("aria-label", isCollapsed ? "Expand root object" : "Collapse root object");
+      }
+
+      rootToggle.addEventListener("click", () => {
+        const willCollapse = !rootToggle.classList.contains("collapsed");
+        updateRootCollapse(willCollapse);
+        if (willCollapse) state.collapsed.add("__root__");
+        else state.collapsed.delete("__root__");
+      });
+
+      if (state.collapsed.has("__root__")) {
+        updateRootCollapse(true);
+      }
+
+      tree.append(rootRow, rootChildWrap, rootClosingRow);
+    } catch (err) {
+      console.error("Error in renderDetails:", err);
+    }
+  }
+
+  function applyState(response) {
+    state.events = deduplicateAndSequence(response?.events || []);
+    state.gtmId = response?.gtmId || "";
+    state.injectedGtmId = response?.injectedGtmId || "";
+    state.injectedCode = response?.injectedCode || "";
+    state.isInjected = Boolean(response?.isInjected);
+    state.extensionEnabled = response?.extensionEnabled !== false;
+    state.settings = response?.settings || {};
+    updateMasterToggleUI(state.extensionEnabled);
+
+    const badge = $("#gtmBadge");
+    const detected = Boolean(state.gtmId);
+    if (badge) {
+      badge.classList.toggle("detected", detected);
+      badge.title = detected ? "Click to copy GTM ID" : "GTM not detected";
+      badge.setAttribute("aria-label", detected ? `GTM container ${state.gtmId}. Click to copy GTM ID` : "GTM not detected");
+    }
+    const gtmText = $("#gtmText");
+    if (gtmText) gtmText.textContent = state.gtmId || "GTM not detected";
+
+    const shopifyToggle = $("#shopifyToggle");
+    if (shopifyToggle) shopifyToggle.checked = state.settings.shopifyEnabled === true;
+
+    // Pre-fill Website with this tab's domain (still editable to save for another site)
+    const gtmWebsite = $("#gtmWebsite");
+    if (gtmWebsite && !gtmWebsite.value) gtmWebsite.value = currentHost();
+    const gtmCodeInput = $("#gtmCodeInput");
+    if (gtmCodeInput && state.isInjected && !gtmCodeInput.value) gtmCodeInput.value = state.injectedCode;
+    setInjectButtonMode(state.isInjected);
+
+    const highlightInput = $("#highlightInput");
+    if (highlightInput) highlightInput.value = (state.settings.highlightKeys || ["items", "ecommerce", "user_data", "cart_state"]).join(", ");
+    renderEvents();
+  }
+
+  const THEME_STORAGE_KEY = "dlpro_theme";
+
+  async function getStoredTheme() {
+    try {
+      const data = await chrome.storage.sync.get(THEME_STORAGE_KEY);
+      if (data && data[THEME_STORAGE_KEY]) return data[THEME_STORAGE_KEY];
+    } catch (_) {}
+    try {
+      const local = await chrome.storage.local.get(THEME_STORAGE_KEY);
+      if (local && local[THEME_STORAGE_KEY]) return local[THEME_STORAGE_KEY];
+    } catch (_) {}
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function setStoredTheme(theme) {
+    try { await chrome.storage.sync.set({ [THEME_STORAGE_KEY]: theme }); } catch (_) {}
+    try { await chrome.storage.local.set({ [THEME_STORAGE_KEY]: theme }); } catch (_) {}
+    try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch (_) {}
+  }
+
+  function applyTheme(theme) {
+    const root = document.documentElement;
+    const body = document.body;
+    const isDark = theme === "dark";
+    root.classList.toggle("dark", isDark);
+    root.classList.toggle("light", !isDark);
+    if (body) {
+      body.classList.toggle("dark", isDark);
+      body.classList.toggle("light", !isDark);
+    }
+    const themeBtn = $("#themeButton");
+    if (themeBtn) {
+      const label = isDark ? "Switch to light mode" : "Switch to dark mode";
+      themeBtn.setAttribute("title", label);
+      themeBtn.setAttribute("aria-label", label);
+    }
+  }
+
+  async function initTheme() {
+    const saved = await getStoredTheme();
+    if (saved === "dark" || saved === "light") {
+      applyTheme(saved);
+    } else {
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyTheme(prefersDark ? "dark" : "light");
+    }
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", async (e) => {
+        const stored = await getStoredTheme();
+        if (!stored) {
+          applyTheme(e.matches ? "dark" : "light");
+        }
+      });
+    }
+  }
+
+  await initTheme();
+
+  const themeButton = $("#themeButton");
+  if (themeButton) {
+    themeButton.addEventListener("click", async () => {
+      const isDark = document.documentElement.classList.contains("dark") ||
+        (!document.documentElement.classList.contains("light") && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const nextTheme = isDark ? "light" : "dark";
+      await setStoredTheme(nextTheme);
+      applyTheme(nextTheme);
+    });
+  }
+
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({active: true, currentWindow: true});
+  } catch (_) {}
+  const activeTab = tabs[0];
+  state.tabId = activeTab?.id ?? null;
+  const RESTRICTED_SCHEMES = ["chrome://", "chrome-extension://", "edge://", "about:", "data:"];
+  const isRestrictedTab = (url = "") => RESTRICTED_SCHEMES.some((s) => url.startsWith(s))
+    || url.includes("chrome.google.com/webstore");
+
+  if (activeTab?.url) {
+    try {
+      const u = new URL(activeTab.url);
+      state.domain = u.hostname || "";
+      const pageHost = $("#pageHost");
+      if (pageHost) pageHost.textContent = state.domain || "Current tab";
+    } catch (_) {}
+  }
+
+  // Disable all action controls on restricted pages (chrome://, Web Store, etc.)
+  if (isRestrictedTab(activeTab?.url || "")) {
+    const injectButton = $("#injectButton");
+    if (injectButton) injectButton.disabled = true;
+    const removeGtmButton = $("#removeGtmButton");
+    if (removeGtmButton) removeGtmButton.disabled = true;
+    const clearButton = $("#clearButton");
+    if (clearButton) clearButton.disabled = true;
+    toast("Extension cannot capture events on this browser page");
+  }
+
+  if (state.tabId !== null) {
+    const capture = await send({type: "DLPRO_START_CAPTURE", tabId: state.tabId});
+    if (capture && !capture.ok) toast(capture.error || "Could not start capture on this page");
+  }
+  if (state.tabId !== null) {
+    applyState(await send({type: "DLPRO_GET_STATE", tabId: state.tabId, domain: state.domain}) || {});
+  }
+
+  const masterToggle = $("#masterToggle");
+  if (masterToggle) {
+    masterToggle.addEventListener("change", async () => {
+      const enabled = masterToggle.checked;
+      masterToggle.disabled = true;
+      const response = await send({type: "DLPRO_SET_ENABLED", enabled});
+      masterToggle.disabled = false;
+      if (!response?.ok) {
+        updateMasterToggleUI(state.extensionEnabled);
+        toast("Could not change extension state");
+        return;
+      }
+      state.extensionEnabled = enabled;
+      updateMasterToggleUI(enabled);
+      if (enabled && state.tabId !== null && !isRestrictedTab(activeTab?.url || "")) {
+        await send({type: "DLPRO_START_CAPTURE", tabId: state.tabId});
+        applyState(await send({type: "DLPRO_GET_STATE", tabId: state.tabId, domain: state.domain}) || {});
+      }
+      toast(enabled ? "Extension turned ON" : "Extension paused (OFF)");
+    });
+  }
+
+
+  const settingsButton = $("#settingsButton");
+  if (settingsButton) {
+    settingsButton.addEventListener("click", () => {
+      const panel = $("#settingsPanel");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      settingsButton.classList.toggle("active", !panel.hidden);
+      const statusbar = $(".statusbar");
+      if (statusbar) statusbar.style.display = panel.hidden ? "" : "none";
+    });
+  }
+
+  const gtmBadge = $("#gtmBadge");
+  if (gtmBadge) {
+    gtmBadge.addEventListener("click", async () => {
+      const cleanId = (state.gtmId || "").trim();
+      if (!cleanId) {
+        toast("No GTM container detected to copy");
+        return;
+      }
+      try {
+        await copyTextToClipboard(cleanId);
+        gtmBadge.classList.add("copied");
+        gtmBadge.title = "Copied!";
+        clearTimeout(gtmCopyTimer);
+        gtmCopyTimer = setTimeout(() => {
+          gtmBadge.classList.remove("copied");
+          gtmBadge.title = "Click to copy GTM ID";
+        }, 1500);
+
+        toast("Copied GTM ID");
+      } catch (_) {
+        toast("Could not copy GTM ID");
+      }
+    });
+  }
+
+  const shopifyToggle = $("#shopifyToggle");
+  if (shopifyToggle) {
+    shopifyToggle.addEventListener("change", async (event) => {
+      const response = await send({type: "DLPRO_SETTINGS", settings: {shopifyEnabled: event.target.checked}});
+      if (response?.settings) state.settings = response.settings;
+      toast(event.target.checked ? "Shopify capture enabled" : "Shopify capture disabled");
+    });
+  }
+
+  const saveSettings = $("#saveSettingsBtn") || $("#saveSettings");
+  if (saveSettings) {
+    saveSettings.addEventListener("click", async () => {
+      const keys = ($("#highlightInput")?.value || "").split(",").map((key) => key.trim()).filter(Boolean).slice(0, 30);
+      const response = await send({type: "DLPRO_SETTINGS", settings: {highlightKeys: keys}});
+      if (response?.settings) {
+        state.settings = response.settings;
+        const panel = $("#settingsPanel");
+        if (panel) panel.hidden = true;
+        $("#settingsButton")?.classList.remove("active");
+        const statusbar = $(".statusbar");
+        if (statusbar) statusbar.style.display = "";
+      }
+      renderDetails();
+      toast("Highlight settings saved");
+    });
+  }
+
+  const authorLink = $("#authorLink");
+  if (authorLink) {
+    authorLink.addEventListener("click", (event) => {
+      event.preventDefault();
+      const url = authorLink.getAttribute("href") || "https://abirmolla.com";
+      if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
+        chrome.tabs.create({ url });
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    });
+  }
+
+  function renderGtmBadge() {
+    const gtmText = $("#gtmText");
+    if (gtmText) gtmText.textContent = state.gtmId || "GTM not detected";
+    const badge = $("#gtmBadge");
+    const detected = Boolean(state.gtmId);
+    if (badge) {
+      badge.classList.toggle("detected", detected);
+      badge.title = detected ? "Click to copy GTM ID" : "GTM not detected";
+      badge.setAttribute("aria-label", detected ? `GTM container ${state.gtmId}. Click to copy GTM ID` : "GTM not detected");
+    }
+  }
+
+  const injectButton = $("#injectButton");
+  if (injectButton) {
+    injectButton.addEventListener("click", async () => {
+      if (!state.extensionEnabled) {
+        toast("Extension is paused. Turn it ON to inject.");
+        return;
+      }
+      const site = parseWebsite($("#gtmWebsite")?.value || "");
+      if (!site) {
+        toast("Enter a valid website (e.g. https://example.com)");
+        return;
+      }
+      const parsed = parseGtmSnippet($("#gtmCodeInput")?.value || "");
+      if (parsed.error) {
+        toast(parsed.error);
+        return;
+      }
+      const label = injectButton.textContent;
+      injectButton.disabled = true;
+      injectButton.textContent = "Injecting…";
+      const response = await send({type: "DLPRO_INJECT_GTM", tabId: state.tabId, tabDomain: state.domain, domain: site, code: parsed.code, gtmId: parsed.gtmId});
+      injectButton.disabled = false;
+      injectButton.textContent = label;
+      if (response?.ok) {
+        $("#gtmWebsite").value = site;
+        setInjectButtonMode(true);
+        if (response.savedOnly) {
+          toast(`${parsed.gtmId} saved for ${site}. It loads when you open that site.`);
+          return;
+        }
+        state.injectedGtmId = parsed.gtmId;
+        state.injectedCode = parsed.code;
+        state.gtmId = parsed.gtmId;
+        renderGtmBadge();
+        toast(`${parsed.gtmId} saved & injected for ${site}`);
+      } else {
+        toast(response?.error || "GTM injection failed");
+      }
+    });
+  }
+
+  const removeGtmButton = $("#removeGtmButton");
+  if (removeGtmButton) {
+    removeGtmButton.addEventListener("click", async () => {
+      const site = parseWebsite($("#gtmWebsite")?.value || "") || currentHost();
+      removeGtmButton.disabled = true;
+      removeGtmButton.textContent = "Removing…";
+      const response = await send({type: "DLPRO_REMOVE_GTM", tabId: state.tabId, tabDomain: state.domain, domain: site});
+      removeGtmButton.disabled = false;
+      removeGtmButton.textContent = "Remove";
+      if (response?.ok) {
+        const gtmWebsite = $("#gtmWebsite");
+        if (gtmWebsite) gtmWebsite.value = currentHost();
+        const gtmCodeInput = $("#gtmCodeInput");
+        if (gtmCodeInput) gtmCodeInput.value = "";
+        setInjectButtonMode(false);
+        if (typeof response.remainingGtm !== "string") {
+          toast(`GTM code removed for ${site}`);
+          return;
+        }
+        state.injectedGtmId = "";
+        state.injectedCode = "";
+        state.gtmId = response.remainingGtm;
+        renderGtmBadge();
+        toast("GTM code removed. Reload the page to fully unload it.");
+      } else {
+        toast(response?.error || "Could not remove GTM code");
+      }
+    });
+  }
+
+  const clearButton = $("#clearButton");
+  if (clearButton) {
+    clearButton.addEventListener("click", async () => {
+      if (!state.tabId) return;
+      await send({type: "DLPRO_CLEAR", tabId: state.tabId});
+      state.events = [];
+      state.selectedId = null;
+      state.copied.clear();
+      renderEvents();
+      toast("Events cleared");
+    });
+  }
+
+  const searchInput = $("#searchInput");
+  if (searchInput) {
+    searchInput.addEventListener("input", (event) => {
+      state.query = event.target.value.trim();
+      renderEvents();
+    });
+  }
+
+  document.querySelectorAll(".filter").forEach((button) => button.addEventListener("click", () => {
+    document.querySelectorAll(".filter").forEach((filter) => filter.classList.toggle("active", filter === button));
+    state.filter = button.dataset.filter;
+    renderEvents();
+  }));
+
+  const copyNameBtn = $("#copyEventNameBtn") || $("#copyName") || $('[data-action="copy-name"]');
+  if (copyNameBtn) {
+    copyNameBtn.addEventListener("click", async () => {
+      const event = selectedEvent();
+      if (!event) return;
+      const rawName = event.eventName || event.name || event.event || "Data Push";
+      try {
+        await copyTextToClipboard(rawName);
+        copyNameBtn.classList.add("copied");
+        copyNameBtn.innerHTML = `${CHECK_ICON_SVG}<span>Copied!</span>`;
+        copyNameBtn.title = "Copied!";
+        copyNameBtn.setAttribute("aria-label", "Copied");
+        clearTimeout(copyNameTimer);
+        copyNameTimer = setTimeout(() => {
+          copyNameBtn.classList.remove("copied");
+          copyNameBtn.innerHTML = `${COPY_ICON_SVG}<span>Copy event name</span>`;
+          copyNameBtn.title = "Copy event name";
+          copyNameBtn.setAttribute("aria-label", "Copy event name");
+        }, 1500);
+        toast(`Copied ${rawName}`);
+      } catch (_) {
+        toast("Could not copy event name");
+      }
+    });
+  }
+
+  const copyJsonBtn = $("#copyEventJsonBtn") || $("#copyJson") || $('[data-action="copy-json"]');
+  if (copyJsonBtn) {
+    copyJsonBtn.addEventListener("click", async () => {
+      const event = selectedEvent();
+      if (!event) return;
+      const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
+      const jsonToCopy = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
+      try {
+        await copyTextToClipboard(jsonToCopy);
+        copyJsonBtn.classList.add("copied");
+        copyJsonBtn.innerHTML = `${CHECK_ICON_SVG}<span>Copied!</span>`;
+        copyJsonBtn.title = "Copied!";
+        copyJsonBtn.setAttribute("aria-label", "Copied");
+        clearTimeout(copyJsonTimer);
+        copyJsonTimer = setTimeout(() => {
+          copyJsonBtn.classList.remove("copied");
+          copyJsonBtn.innerHTML = `${COPY_ICON_SVG}<span>Copy JSON</span>`;
+          copyJsonBtn.title = "Copy JSON";
+          copyJsonBtn.setAttribute("aria-label", "Copy JSON");
+        }, 1500);
+        toast("Copied JSON data");
+      } catch (_) {
+        toast("Could not copy JSON");
+      }
+    });
+  }
+
+  const expandAllBtn = $("#expandAll");
+  if (expandAllBtn) {
+    expandAllBtn.addEventListener("click", () => {
+      state.collapsed.clear();
+      renderDetails();
+    });
+  }
+
+  const collapseAllBtn = $("#collapseAll");
+  if (collapseAllBtn) {
+    collapseAllBtn.addEventListener("click", () => {
+      const event = selectedEvent();
+      if (event) {
+        const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
+        if (payload && typeof payload === "object") {
+          state.collapsed.delete("__root__");
+          const paths = getAllExpandablePaths(payload);
+          paths.forEach((p) => state.collapsed.add(p));
+          renderDetails();
+        }
+      }
+    });
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || state.tabId === null) return;
+    const eventChange = changes[`dlpro_events_${state.tabId}`];
+    if (eventChange) {
+      state.events = deduplicateAndSequence(eventChange.newValue || []);
+      renderEvents();
+    }
+    const gtmChange = changes[`dlpro_gtm_${state.tabId}`];
+    if (gtmChange) {
+      state.gtmId = gtmChange.newValue || "";
+      const detected = Boolean(state.gtmId);
+      const gtmText = $("#gtmText");
+      if (gtmText) gtmText.textContent = state.gtmId || "GTM not detected";
+      const badge = $("#gtmBadge");
+      if (badge) {
+        badge.classList.toggle("detected", detected);
+        badge.title = detected ? "Click to copy GTM ID" : "GTM not detected";
+        badge.setAttribute("aria-label", detected ? `GTM container ${state.gtmId}. Click to copy GTM ID` : "GTM not detected");
+      }
+    }
+    const snippetChange = changes.dlpro_gtm_snippets;
+    if (snippetChange) {
+      const snippets = snippetChange.newValue || {};
+      const current = snippets[currentHost()];
+      state.injectedGtmId = current?.gtmId || "";
+      state.injectedCode = current?.code || "";
+      // Button state follows whichever site is typed in the Website field
+      const fieldHost = parseWebsite($("#gtmWebsite")?.value || "") || currentHost();
+      setInjectButtonMode(Boolean(snippets[fieldHost]?.code));
+    }
+    if (changes.extension_enabled) {
+      state.extensionEnabled = changes.extension_enabled.newValue !== false;
+      updateMasterToggleUI(state.extensionEnabled);
+    }
+    if (changes.settings) {
+      state.settings = changes.settings.newValue || state.settings;
+      const shopifyToggle = $("#shopifyToggle");
+      if (shopifyToggle) shopifyToggle.checked = state.settings.shopifyEnabled === true;
+      const highlightInput = $("#highlightInput");
+      if (highlightInput) highlightInput.value = (state.settings.highlightKeys || []).join(", ");
+      renderDetails();
+    }
+  });
+});

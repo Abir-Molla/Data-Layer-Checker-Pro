@@ -1,0 +1,544 @@
+const MAX_EVENTS_PER_TAB = 400;
+const queueByTab = new Map();
+// In-memory dedup keys per tab, so each incoming event doesn't re-stringify every stored event.
+// Rebuilt lazily from storage after a service-worker restart.
+const dedupKeysByTab = new Map();
+
+async function isExtensionEnabled() {
+  const {extension_enabled} = await chrome.storage.local.get("extension_enabled");
+  return extension_enabled !== false;
+}
+
+// Content scripts are registered dynamically (not in manifest) so that pausing the
+// extension unregisters them and new page loads carry zero injection cost.
+const CONTENT_SCRIPTS = [
+  {id: "dlpro-relay", js: ["content.js"], world: "ISOLATED"},
+  {id: "dlpro-hook", js: ["main-hook.js"], world: "MAIN"}
+].map((script) => ({
+  ...script,
+  matches: ["<all_urls>"],
+  runAt: "document_start",
+  allFrames: true,
+  matchOriginAsFallback: true,
+  persistAcrossSessions: true
+}));
+let contentScriptSync = Promise.resolve();
+
+function syncContentScripts(enabled) {
+  contentScriptSync = contentScriptSync.catch(() => {}).then(async () => {
+    const ids = CONTENT_SCRIPTS.map((script) => script.id);
+    const registered = await chrome.scripting.getRegisteredContentScripts({ids});
+    if (!enabled) {
+      if (registered.length) await chrome.scripting.unregisterContentScripts({ids: registered.map((s) => s.id)});
+      return;
+    }
+    const registeredIds = new Set(registered.map((s) => s.id));
+    const missing = CONTENT_SCRIPTS.filter((script) => !registeredIds.has(script.id));
+    if (!missing.length) return;
+    try {
+      await chrome.scripting.registerContentScripts(missing);
+    } catch (_) {
+      // Older Chrome without matchOriginAsFallback support
+      await chrome.scripting.registerContentScripts(missing.map(({matchOriginAsFallback, ...rest}) => rest));
+    }
+  });
+  return contentScriptSync;
+}
+
+isExtensionEnabled().then(syncContentScripts).catch(() => {});
+chrome.runtime.onStartup.addListener(() => {
+  isExtensionEnabled().then(syncContentScripts).catch(() => {});
+});
+
+const eventKey = (tabId) => `dlpro_events_${tabId}`;
+// Saved GTM snippets per site: {[host]: {code, gtmId}}. Host is lowercased without "www."
+const SNIPPETS_KEY = "dlpro_gtm_snippets";
+const normalizeHost = (host = "") => String(host).toLowerCase().replace(/^www\./, "");
+const gtmKey = (tabId) => `dlpro_gtm_${tabId}`;
+const isShopifyPixelUrl = (url = "") => /\/sandbox\/modern\/|web-pixels-runtime|web-pixel|shopify-custom-pixel/i.test(url);
+
+function getEventDedupKey(event) {
+  if (!event) return null;
+  const payload = event.payload;
+  const src = event.sourceType || "dataLayer";
+  const name = event.eventName || (payload && (payload.event || payload.name)) || "Data Push";
+
+  if (src === "shopify" && payload && typeof payload === "object") {
+    const sId = payload.id || payload.clientId || payload.data?.id;
+    if (sId) return `shopify:${name}:${sId}`;
+    const ts = payload.timestamp || event.timestamp || "";
+    let dataStr = "";
+    try { dataStr = (JSON.stringify(payload.data || payload) || "").slice(0, 512); } catch (_) { dataStr = String(payload).slice(0, 512); }
+    return `shopify:${name}:${ts}_${dataStr}`;
+  }
+
+  if (src === "dataLayer" && payload && typeof payload === "object") {
+    if (payload["gtm.uniqueEventId"] !== undefined) {
+      return `dataLayer:${name}:${payload["gtm.uniqueEventId"]}`;
+    }
+    if (payload["gtm.start"] !== undefined) {
+      return `dataLayer:${name}:${payload["gtm.start"]}`;
+    }
+    const ts = payload.timestamp || event.timestamp || "";
+    let dataStr = "";
+    try { dataStr = (JSON.stringify(payload) || "").slice(0, 512); } catch (_) { dataStr = String(payload).slice(0, 512); }
+    return `dataLayer:${name}:${ts}_${dataStr}`;
+  }
+
+  let fallbackStr = "";
+  try { fallbackStr = (JSON.stringify(payload || {}) || "").slice(0, 512); } catch (_) { fallbackStr = ""; }
+  return `${src}:${name}:${fallbackStr}`;
+}
+
+
+// Inject capture scripts into Shopify pixel sandbox frames as they load
+chrome.webNavigation.onDOMContentLoaded.addListener(async (details) => {
+  if (!(await isExtensionEnabled())) return;
+  // Handle Shopify pixel sandbox frames
+  if (details.frameId !== 0 && isShopifyPixelUrl(details.url)) {
+    const target = {tabId: details.tabId, frameIds: [details.frameId]};
+    chrome.scripting.executeScript({target, files: ["content.js"], world: "ISOLATED"})
+      .then(() => chrome.scripting.executeScript({target, files: ["main-hook.js"], world: "MAIN"}))
+      .catch(() => {});
+  }
+});
+
+async function startCapture(tabId) {
+  const inject = async (frameId) => {
+    const target = {tabId, frameIds: [frameId]};
+    await chrome.scripting.executeScript({target, files: ["content.js"], world: "ISOLATED"});
+    await chrome.scripting.executeScript({target, files: ["main-hook.js"], world: "MAIN"});
+  };
+  await inject(0);
+  try {
+    const frames = await chrome.webNavigation.getAllFrames({tabId});
+    for (const frame of frames || []) {
+      if (frame.frameId === 0) continue;
+      try { await inject(frame.frameId); } catch (_) {}
+    }
+  } catch (_) {}
+}
+
+async function recoverSnapshot(tabId) {
+  const tabFrames = await chrome.webNavigation.getAllFrames({tabId});
+  const recovered = [];
+  const seenKeys = new Set();
+
+  for (const [frameIndex, frameInfo] of (tabFrames || []).entries()) {
+    let frames;
+    try {
+      frames = await chrome.scripting.executeScript({
+        target: {tabId, frameIds: [frameInfo.frameId]}, world: "MAIN",
+        func: () => {
+          if (!Array.isArray(window.dataLayer) || window.dataLayer.length === 0) return null;
+          const seen = new WeakSet();
+          const clean = (value, depth = 0) => {
+            if (depth > 12) return "[Maximum depth]";
+            if (value === null || ["string", "number", "boolean"].includes(typeof value)) return value;
+            if (typeof value !== "object") return String(value);
+            if (value instanceof Node) return `[DOM ${value.nodeName}]`;
+            if (seen.has(value)) return "[Circular]";
+            seen.add(value);
+            if (Array.isArray(value)) return value.slice(0, 500).map((item) => clean(item, depth + 1));
+            const result = {};
+            for (const key of Object.keys(value).slice(0, 300)) {
+              try { result[key] = clean(value[key], depth + 1); } catch (_) { result[key] = "[Unreadable]"; }
+            }
+            return result;
+          };
+          return {url: location.href, events: window.dataLayer.slice(-400).map((item) => clean(item))};
+        }
+      });
+    } catch (_) { continue; }
+    const result = frames?.[0]?.result;
+    if (!result?.events) continue;
+    const isShopifyFrame = isShopifyPixelUrl(result.url || frameInfo.url || "");
+    
+    result.events.filter((payload) => typeof payload?.event === "string").forEach((payload, index) => {
+      const eventName = typeof payload?.event === "string" ? payload.event : isShopifyFrame && typeof payload?.name === "string" ? payload.name : "Data Push";
+      const candidate = {
+        id: `snapshot-${tabId}-${frameIndex}-${index}-${Date.now()}`,
+        sequence: index + 1,
+        sourceType: isShopifyFrame ? "shopify" : "dataLayer",
+        eventName,
+        payload,
+        url: result.url || frameInfo.url,
+        timestamp: Date.now(),
+        recovered: true
+      };
+      const dedupKey = getEventDedupKey(candidate);
+      if (dedupKey && !seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        recovered.push(candidate);
+      }
+    });
+  }
+  return recovered.slice(-MAX_EVENTS_PER_TAB);
+}
+
+async function setBadge(tabId, count) {
+  try {
+    await chrome.action.setBadgeBackgroundColor({tabId, color: "#2563eb"});
+    await chrome.action.setBadgeText({tabId, text: count ? String(Math.min(count, 999)) : ""});
+  } catch (_) {}
+}
+
+function enqueue(tabId, operation) {
+  const previous = queueByTab.get(tabId) || Promise.resolve();
+  const next = previous.catch(() => {}).then(operation).finally(() => {
+    if (queueByTab.get(tabId) === next) queueByTab.delete(tabId);
+  });
+  queueByTab.set(tabId, next);
+  return next;
+}
+
+chrome.runtime.onInstalled.addListener(async () => {
+  isExtensionEnabled().then(syncContentScripts).catch(() => {});
+  const {settings} = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({settings: {
+      ...(settings || {}),
+      // Shopify capture is opt-in: forwarding it into GTM preview doubles events on sites
+      // that already track Shopify. Older versions defaulted it ON, so reset once on upgrade.
+      shopifyEnabled: settings?.shopifyDefaultOff === true ? settings.shopifyEnabled === true : false,
+      shopifyDefaultOff: true,
+      shopifyGtmPreview: settings?.shopifyGtmPreview !== false,
+      lastGtmId: settings?.lastGtmId || "",
+      highlightKeys: settings?.highlightKeys || ["items", "ecommerce", "user_data", "cart_state"]
+    }});
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const tabId = sender.tab?.id ?? message.tabId;
+  if (message?.type === "DLPRO_SET_ENABLED") {
+    const enabled = message.enabled !== false;
+    chrome.storage.local.set({extension_enabled: enabled})
+      .then(() => syncContentScripts(enabled).catch(() => {}))
+      .then(() => sendResponse({ok: true, enabled}))
+      .catch(() => sendResponse({ok: false}));
+    return true;
+  }
+
+  if (message?.type === "DLPRO_START_CAPTURE" && Number.isInteger(message.tabId)) {
+    isExtensionEnabled().then((enabled) => {
+      if (!enabled) return sendResponse({ok: true, paused: true});
+      return startCapture(message.tabId).then(() => sendResponse({ok: true})).catch(() => sendResponse({ok: false, error: "Capture is unavailable on this browser page. Open a regular website tab."}));
+    });
+    return true;
+  }
+
+  if (message?.type === "DLPRO_EVENT" && Number.isInteger(tabId)) {
+    if (message.event?.sourceType === "dataLayer" && (!message.event.eventName || message.event.eventName === "Data Push")) {
+      sendResponse({ok: true, ignored: true});
+      return false;
+    }
+    enqueue(tabId, async () => {
+      const key = eventKey(tabId);
+      const stored = await chrome.storage.local.get(["settings", "extension_enabled", key]);
+      if (stored.extension_enabled === false) return;
+      const settings = stored.settings || {shopifyEnabled: false, shopifyGtmPreview: true};
+      if (message.event?.sourceType === "shopify" && settings.shopifyEnabled !== true) return;
+
+      const events = Array.isArray(stored[key]) ? stored[key] : [];
+
+      let dedupKeys = dedupKeysByTab.get(tabId);
+      if (!dedupKeys) {
+        dedupKeys = new Set(events.map(getEventDedupKey).filter(Boolean));
+        dedupKeysByTab.set(tabId, dedupKeys);
+      }
+      const incomingDedupKey = getEventDedupKey(message.event);
+      if (incomingDedupKey) {
+        if (dedupKeys.has(incomingDedupKey)) return; // Ignore duplicate
+        dedupKeys.add(incomingDedupKey);
+      }
+
+      // Only the pixel's own events go to the page's GTM. The pixel frame runs its own (published) GTM too, and its
+      // gtm.* and tracking_setup_* results forwarded here doubled every event in Preview (2026-10-29).
+      const forwardedName = String(message.event?.eventName || message.event?.payload?.event || "");
+      if (message.event?.sourceType === "shopify" && sender.frameId > 0 && settings.shopifyGtmPreview !== false && !/^(gtm\.|tracking_setup_)/.test(forwardedName)) {
+        const storedGtm = await chrome.storage.local.get(gtmKey(tabId));
+        if (storedGtm[gtmKey(tabId)]) {
+          chrome.scripting.executeScript({
+            target: {tabId, frameIds: [0]}, world: "MAIN", args: [message.event],
+            func: (capturedEvent) => {
+              const payload = capturedEvent.payload;
+              const eventData = payload && typeof payload === "object" && !Array.isArray(payload) ? {...payload} : {value: payload};
+              if (!eventData.event) eventData.event = capturedEvent.eventName || "shopify_custom_pixel_event";
+              window.dataLayer = window.dataLayer || [];
+              window.__DLPRO_SUPPRESS_CAPTURE__ = true;
+              try { window.dataLayer.push(eventData); } finally { window.__DLPRO_SUPPRESS_CAPTURE__ = false; }
+            }
+          }).catch(() => {});
+        }
+      }
+
+      message.event.sequence = events.length + 1;
+      events.push(message.event);
+      if (events.length > MAX_EVENTS_PER_TAB) {
+        events.splice(0, events.length - MAX_EVENTS_PER_TAB);
+        for (let i = 0; i < events.length; i++) events[i].sequence = i + 1;
+        dedupKeysByTab.set(tabId, new Set(events.map(getEventDedupKey).filter(Boolean)));
+      }
+
+      await chrome.storage.local.set({[key]: events});
+      await setBadge(tabId, events.length);
+    }).then(() => sendResponse({ok: true})).catch(() => sendResponse({ok: false}));
+    return true;
+  }
+
+  if (message?.type === "DLPRO_GTM_DETECTED" && Number.isInteger(tabId)) {
+    chrome.storage.local.set({[gtmKey(tabId)]: message.gtmId}).then(() => sendResponse({ok: true}));
+    return true;
+  }
+
+  if (message?.type === "DLPRO_GET_STATE" && Number.isInteger(message.tabId)) {
+    const target = message.tabId;
+    const domain = message.domain || "";
+    // Flush any in-flight enqueue operations first, then do a single authoritative read.
+    (queueByTab.get(target) || Promise.resolve()).catch(() => {}).then(async () => {
+      try {
+        // Brief settle wait if storage is still empty (first popup open on a busy page)
+        const probe = await chrome.storage.local.get(eventKey(target));
+        if (!probe[eventKey(target)]?.length) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          await (queueByTab.get(target) || Promise.resolve()).catch(() => {});
+        }
+
+        // Single authoritative read
+        const current = await chrome.storage.local.get([eventKey(target), gtmKey(target), "settings", SNIPPETS_KEY, "extension_enabled"]);
+        const extensionEnabled = current.extension_enabled !== false;
+        const rawEvents = (current[eventKey(target)] || []).filter((event) => event?.eventName && event.eventName !== "Data Push");
+
+        // Strict deduplication of stored events
+        const seen = new Set();
+        let events = [];
+        for (const ev of rawEvents) {
+          const k = getEventDedupKey(ev);
+          if (!k || !seen.has(k)) {
+            if (k) seen.add(k);
+            events.push(ev);
+          }
+        }
+        for (let i = 0; i < events.length; i++) {
+          events[i].sequence = i + 1;
+        }
+
+        if (events.length !== (current[eventKey(target)] || []).length) {
+          await chrome.storage.local.set({[eventKey(target)]: events});
+          await setBadge(target, events.length);
+        }
+        if (!events.length && extensionEnabled) {
+          try {
+            const recovered = await recoverSnapshot(target);
+            if (recovered.length) {
+              const recSeen = new Set();
+              events = [];
+              for (const item of recovered) {
+                const k = getEventDedupKey(item);
+                if (!k || !recSeen.has(k)) {
+                  if (k) recSeen.add(k);
+                  events.push(item);
+                }
+              }
+              for (let i = 0; i < events.length; i++) {
+                events[i].sequence = i + 1;
+              }
+              await chrome.storage.local.set({[eventKey(target)]: events});
+              await setBadge(target, events.length);
+            }
+          } catch (_) {}
+        }
+
+        const snippet = domain ? (current[SNIPPETS_KEY] || {})[normalizeHost(domain)] : null;
+        const injectedGtmId = snippet?.gtmId || "";
+        const isInjected = Boolean(snippet?.code);
+        const effectiveGtmId = current[gtmKey(target)] || injectedGtmId || "";
+
+        sendResponse({
+          events,
+          gtmId: effectiveGtmId,
+          injectedGtmId,
+          injectedCode: snippet?.code || "",
+          isInjected,
+          extensionEnabled,
+          settings: current.settings || {shopifyEnabled: false, shopifyGtmPreview: true, highlightKeys: ["items", "ecommerce", "user_data", "cart_state"]}
+        });
+      } catch (_) {
+        sendResponse({events: [], gtmId: "", settings: {shopifyEnabled: false}});
+      }
+    }).catch(() => sendResponse({events: [], gtmId: "", settings: {shopifyEnabled: false}}));
+    return true;
+  }
+
+
+  if (message?.type === "DLPRO_CLEAR" && Number.isInteger(message.tabId)) {
+    const target = message.tabId;
+    dedupKeysByTab.delete(target);
+    chrome.storage.local.remove(eventKey(target)).then(() => setBadge(target, 0)).then(() => sendResponse({ok: true}));
+    return true;
+  }
+
+  if (message?.type === "DLPRO_SETTINGS") {
+    chrome.storage.local.get("settings").then(async ({settings = {}}) => {
+      const next = {...settings, ...message.settings};
+      await chrome.storage.local.set({settings: next});
+      sendResponse({ok: true, settings: next});
+    });
+    return true;
+  }
+});
+
+
+// GTM Preview Loader: the user pastes their own GTM snippet, we run it in the page as an
+// inline script. content.js re-injects saved snippets on every page load.
+function injectSnippetInPage(code, gtmId) {
+  const ours = document.querySelectorAll('script[data-dlpro-injected="true"]');
+  const hadOurs = ours.length > 0;
+  ours.forEach((script) => script.remove());
+  if (!hadOurs && gtmId) {
+    const native = [...document.scripts].some((script) => (script.src || "").includes(`id=${gtmId}`));
+    if (native || window.google_tag_manager?.[gtmId]) {
+      return {ok: false, error: `${gtmId} is already on this page natively.`};
+    }
+  }
+  // A strict page CSP blocks inline scripts silently, so probe first
+  const probe = document.createElement("script");
+  probe.textContent = 'document.currentScript.setAttribute("data-dlpro-ran", "1");';
+  (document.head || document.documentElement).append(probe);
+  const inlineAllowed = probe.getAttribute("data-dlpro-ran") === "1";
+  probe.remove();
+  if (!inlineAllowed) {
+    return {ok: false, error: "This site's Content Security Policy blocks injected scripts."};
+  }
+  const script = document.createElement("script");
+  script.setAttribute("data-dlpro-injected", "true");
+  script.textContent = code;
+  (document.head || document.documentElement).prepend(script);
+  return {ok: true};
+}
+
+// Saved snippets run on every page load of their site: executeScript in the page's own world at document start, the
+// same call the popup uses, instead of a script tag added by content.js (that tag stayed in the page and never ran).
+chrome.webNavigation.onCommitted.addListener(async (details) => {
+  if (details.frameId !== 0 || !/^https?:/.test(details.url)) return;
+  try {
+    if (!(await isExtensionEnabled())) return;
+    const {[SNIPPETS_KEY]: snippets = {}} = await chrome.storage.local.get(SNIPPETS_KEY);
+    const snippet = snippets[normalizeHost(new URL(details.url).hostname)];
+    if (!snippet?.code) return;
+    await chrome.scripting.executeScript({
+      target: {tabId: details.tabId, frameIds: [0]}, world: "MAIN", injectImmediately: true,
+      args: [snippet.code, snippet.gtmId || ""], func: injectSnippetInPage
+    });
+    if (snippet.gtmId) await chrome.storage.local.set({[gtmKey(details.tabId)]: snippet.gtmId});
+  } catch (_) {}
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "DLPRO_INJECT_GTM") {
+    const target = message.tabId;
+    const host = normalizeHost(message.domain);
+    const code = String(message.code || "");
+    const gtmId = String(message.gtmId || "").toUpperCase();
+    if (!Number.isInteger(target) || !host || !code.trim()) {
+      sendResponse({ok: false, error: "Paste your GTM container code first."});
+      return false;
+    }
+    // The website is typed by the user; inject into the open tab only when it is that site,
+    // otherwise just save — content.js injects it the next time that site loads.
+    const injectNow = normalizeHost(message.tabDomain) === host;
+    isExtensionEnabled().then(async (enabled) => {
+      if (!enabled) return sendResponse({ok: false, error: "Extension is paused. Turn it ON to inject."});
+      let result = {ok: true, savedOnly: true};
+      if (injectNow) {
+        const results = await chrome.scripting.executeScript({
+          target: {tabId: target, frameIds: [0]}, world: "MAIN", args: [code, gtmId], func: injectSnippetInPage
+        });
+        result = results?.[0]?.result || {ok: false, error: "Could not inject GTM into this page."};
+      }
+      if (result.ok) {
+        const {[SNIPPETS_KEY]: snippets = {}} = await chrome.storage.local.get(SNIPPETS_KEY);
+        snippets[host] = {code, gtmId};
+        await chrome.storage.local.set({[SNIPPETS_KEY]: snippets});
+        if (injectNow && gtmId) await chrome.storage.local.set({[gtmKey(target)]: gtmId});
+      }
+      sendResponse(result);
+    }).catch(() => sendResponse({ok: false, error: "This page does not allow extension script injection."}));
+    return true;
+  }
+
+  if (message?.type === "DLPRO_REMOVE_GTM") {
+    const target = message.tabId;
+    const host = normalizeHost(message.domain);
+    (async () => {
+      const {[SNIPPETS_KEY]: snippets = {}} = await chrome.storage.local.get(SNIPPETS_KEY);
+      const gtmId = snippets[host]?.gtmId || "";
+      delete snippets[host];
+      await chrome.storage.local.set({[SNIPPETS_KEY]: snippets});
+      let remainingGtm;
+      if (Number.isInteger(target) && normalizeHost(message.tabDomain) === host) {
+        remainingGtm = "";
+        try {
+          const results = await chrome.scripting.executeScript({
+            target: {tabId: target, frameIds: [0]}, world: "MAIN", args: [gtmId],
+            func: (id) => {
+              document.querySelectorAll('script[data-dlpro-injected="true"]').forEach((s) => s.remove());
+              if (id) {
+                document.querySelectorAll(`script[src*="id=${id}"]`).forEach((s) => s.remove());
+                try { delete window.google_tag_manager[id]; } catch (_) {}
+              }
+              for (const script of document.scripts) {
+                const match = (script.src || "").match(/[?&]id=(GTM-[A-Z0-9]+)/i);
+                if (match) return match[1].toUpperCase();
+              }
+              return "";
+            }
+          });
+          remainingGtm = results?.[0]?.result || "";
+        } catch (_) {}
+        await chrome.storage.local.set({[gtmKey(target)]: remainingGtm});
+      }
+      sendResponse({ok: true, remainingGtm});
+    })().catch(() => sendResponse({ok: false, error: "Could not remove the saved GTM code."}));
+    return true;
+  }
+  return false;
+});
+
+chrome.webNavigation.onCommitted.addListener(async ({tabId, frameId, url}) => {
+  if (frameId !== 0) return;
+  // Clear events for new page navigation
+  dedupKeysByTab.delete(tabId);
+  await chrome.storage.local.remove(eventKey(tabId));
+  await setBadge(tabId, 0);
+
+  // Preserve GTM badge if this domain has an active injected GTM ID
+  try {
+    let hostname = "";
+    if (url) {
+      try { hostname = new URL(url).hostname; } catch (_) {}
+    }
+    if (!hostname) {
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (tab?.url) {
+        try { hostname = new URL(tab.url).hostname; } catch (_) {}
+      }
+    }
+    if (hostname) {
+      const {[SNIPPETS_KEY]: snippets = {}} = await chrome.storage.local.get(SNIPPETS_KEY);
+      const injectedId = snippets[normalizeHost(hostname)]?.gtmId || "";
+      if (injectedId) {
+        await chrome.storage.local.set({[gtmKey(tabId)]: injectedId});
+      } else {
+        await chrome.storage.local.remove(gtmKey(tabId));
+      }
+    } else {
+      await chrome.storage.local.remove(gtmKey(tabId));
+    }
+  } catch (_) {}
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.local.remove([eventKey(tabId), gtmKey(tabId)]);
+  queueByTab.delete(tabId);
+  dedupKeysByTab.delete(tabId);
+});
