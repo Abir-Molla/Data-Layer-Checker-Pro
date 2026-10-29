@@ -7,7 +7,7 @@
 **Debug GTM with one light extension.**
 DataLayer, GTM, cookies, storage and Tag Assistant tools, in a single Chrome extension.
 
-![Version](https://img.shields.io/badge/version-1.0.45-34d3c4?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.46-34d3c4?style=flat-square)
 ![Manifest](https://img.shields.io/badge/Chrome-Manifest%20V3-2a6f7a?style=flat-square)
 ![Size](https://img.shields.io/badge/size-~240%20KB-0b2630?style=flat-square)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-0b2630?style=flat-square)
