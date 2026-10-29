@@ -4,8 +4,9 @@
   const CSS = `[data-dlpro-hidden]{display:none!important}
 .dlpro-type-filter{height:32px;margin-right:10px;padding:0 28px 0 10px;border:1px solid #c4c7c5;border-radius:6px;font:13px Roboto,Arial,sans-serif;color:inherit;background-color:transparent;cursor:pointer;max-width:260px}
 .dlpro-type-filter.active{border-color:#1a73e8;color:#1a73e8;font-weight:500}
-.dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:8px;padding:0;border:0;border-radius:7px;color:#fff;background:linear-gradient(135deg,#2fd0c0,#1496b5);cursor:pointer;vertical-align:middle}
-.dlpro-copy-id:hover{filter:brightness(1.1)}
+.dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:6px;padding:0;border:0;border-radius:50%;color:#5f6368;background:transparent;cursor:pointer;vertical-align:middle;outline:none}
+.dlpro-copy-id:hover{background:rgba(60,64,67,.1)}
+.dlpro-copy-id:focus-visible{background:rgba(60,64,67,.14)}
 .dlpro-copy-id svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}`;
   const COPY_SVG = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>';
