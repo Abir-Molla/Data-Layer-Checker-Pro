@@ -103,6 +103,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
     const src = event.sourceType || "dataLayer";
     const name = event.eventName || event.name || event.event || (payload && (payload.event || payload.name)) || "Data Push";
+    const page = event.page?.id ?? "";
+
+    if (src === "network") return `network:${event.id}`;
 
     if (src === "shopify" && payload && typeof payload === "object") {
       const sId = payload.id || payload.clientId || payload.data?.id;
@@ -114,10 +117,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (src === "dataLayer" && payload && typeof payload === "object") {
       if (payload["gtm.uniqueEventId"] !== undefined) {
-        return `dataLayer:${name}:${payload["gtm.uniqueEventId"]}`;
+        return `dataLayer:${page}:${name}:${payload["gtm.uniqueEventId"]}`;
       }
       if (payload["gtm.start"] !== undefined) {
-        return `dataLayer:${name}:${payload["gtm.start"]}`;
+        return `dataLayer:${page}:${name}:${payload["gtm.start"]}`;
       }
       const ts = payload.timestamp || event.timestamp || "";
       return `dataLayer:${name}:${ts}_${safeStringify(payload)}`;
@@ -217,6 +220,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (state.filter === "dataLayer" && (event.sourceType !== "dataLayer" || isGtm(event))) return false;
       if (state.filter === "gtm" && !isGtm(event)) return false;
       if (state.filter === "shopify" && event.sourceType !== "shopify") return false;
+      if (state.filter === "network" && event.sourceType !== "network") return false;
       if (!query) return true;
       const rawName = event.eventName || event.name || event.event || "";
       const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
@@ -224,6 +228,86 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+
+  const sourceLabel = (event) => event.sourceType === "network" ? (event.payload?.platform || "Network")
+    : event.sourceType === "shopify" ? "Shopify" : isGtm(event) ? "GTM" : "DataLayer";
+
+  // Seconds since this event's page load (or the first event of that page when the load time is unknown)
+  function relativeTime(event) {
+    if (event.recovered || !event.timestamp) return "";
+    const pageId = event.page?.id;
+    const base = pageId || state.events.find((item) => (item.page?.id ?? null) === (pageId ?? null) && item.timestamp)?.timestamp;
+    const seconds = (event.timestamp - base) / 1000;
+    return base && seconds >= 0 ? `+${seconds.toFixed(2)}s` : "";
+  }
+
+  const GA4_ECOMMERCE = new Set(["view_item", "view_item_list", "select_item", "add_to_cart", "remove_from_cart", "view_cart", "begin_checkout", "add_shipping_info", "add_payment_info", "purchase", "refund", "add_to_wishlist", "view_promotion", "select_promotion"]);
+  const NO_VALUE_EVENTS = new Set(["view_item_list", "select_item", "view_promotion", "select_promotion"]);
+
+  // GA4 ecommerce checks on dataLayer pushes: the fields GA4 and the ad platforms need
+  function validateEvent(event) {
+    const payload = event.payload;
+    if (event.sourceType !== "dataLayer" || !payload || !GA4_ECOMMERCE.has(payload.event)) return [];
+    const name = payload.event;
+    const ecommerce = payload.ecommerce;
+    if (!ecommerce || typeof ecommerce !== "object") return ["ecommerce object is missing"];
+    const issues = [];
+    if (!name.includes("promotion")) {
+      if (!Array.isArray(ecommerce.items) || !ecommerce.items.length) {
+        issues.push("ecommerce.items is missing or empty");
+      } else {
+        ecommerce.items.forEach((item, index) => {
+          if (!item || (item.item_id == null && item.item_name == null)) issues.push(`items[${index}] needs item_id or item_name`);
+          for (const field of ["price", "quantity"]) {
+            if (item && item[field] !== undefined && typeof item[field] !== "number") issues.push(`items[${index}].${field} should be a number, not ${typeof item[field]}`);
+          }
+        });
+      }
+    }
+    if (!NO_VALUE_EVENTS.has(name)) {
+      if (ecommerce.value === undefined) issues.push("ecommerce.value is missing");
+      else if (typeof ecommerce.value !== "number") issues.push(`ecommerce.value should be a number, not ${typeof ecommerce.value}`);
+      if (!ecommerce.currency) issues.push("ecommerce.currency is missing");
+    }
+    if ((name === "purchase" || name === "refund") && !ecommerce.transaction_id) issues.push("ecommerce.transaction_id is missing");
+    return issues.slice(0, 8);
+  }
+
+  // Issues per event id: validation plus duplicates (same purchase transaction_id anywhere,
+  // or the same ecommerce push twice on one page)
+  function computeIssues() {
+    const issues = new Map();
+    const transactions = new Map();
+    const signatures = new Map();
+    for (const event of state.events) {
+      const list = validateEvent(event);
+      const payload = event.payload;
+      if (event.sourceType === "dataLayer" && payload && GA4_ECOMMERCE.has(payload.event)) {
+        const transactionId = payload.event === "purchase" && payload.ecommerce?.transaction_id;
+        if (transactionId) {
+          if (transactions.has(transactionId)) list.push(`Duplicate purchase: transaction_id ${transactionId} already fired in #${transactions.get(transactionId)}`);
+          else transactions.set(transactionId, event.sequence);
+        } else {
+          const data = Object.fromEntries(Object.entries(payload).filter(([key]) => !key.startsWith("gtm.")));
+          const signature = `${event.page?.id ?? ""}|${safeStringify(data)}`;
+          if (signatures.has(signature)) list.push(`Duplicate: same data as #${signatures.get(signature)} on this page`);
+          else signatures.set(signature, event.sequence);
+        }
+      }
+      if (list.length) issues.set(String(event.id), list);
+    }
+    return issues;
+  }
+  let eventIssues = new Map();
+
+  function pagePath(event) {
+    try {
+      const url = new URL(event.page?.url || event.url);
+      return url.pathname + url.search;
+    } catch (_) {
+      return "Page";
+    }
+  }
 
   function setInjectButtonMode(isInjected) {
     state.isInjected = Boolean(isInjected);
@@ -272,7 +356,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderEvents() {
     state.events = deduplicateAndSequence(state.events);
+    eventIssues = computeIssues();
     const visible = filteredEvents().slice().reverse();
+    const pageCount = new Set(state.events.map((event) => event.page?.id ?? null)).size;
     eventsList.replaceChildren();
     $("#eventCount").textContent = String(state.events.length);
 
@@ -292,7 +378,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       state.selectedId = visible[0].id;
     }
 
+    let lastPage;
     for (const event of visible) {
+      const pageId = event.page?.id ?? null;
+      if (pageCount > 1 && pageId !== lastPage) {
+        const divider = document.createElement("div");
+        divider.className = "page-divider";
+        divider.textContent = pagePath(event);
+        divider.title = event.page?.url || event.url || "";
+        eventsList.append(divider);
+      }
+      lastPage = pageId;
       const isSelected = String(event.id) === String(state.selectedId);
       const button = document.createElement("button");
       button.className = `event-row${isSelected ? " selected" : ""}`;
@@ -309,7 +405,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       name.textContent = friendlyName(rawName);
       name.title = rawName;
 
-      button.append(index, name);
+      const meta = document.createElement("span");
+      meta.className = "event-meta";
+      meta.textContent = [sourceLabel(event), relativeTime(event)].filter(Boolean).join(" · ");
+
+      const text = document.createElement("span");
+      text.className = "event-text";
+      text.append(name, meta);
+      button.append(index, text);
+
+      const issues = eventIssues.get(String(event.id));
+      if (issues) {
+        const warn = document.createElement("span");
+        warn.className = "event-warn";
+        warn.textContent = "!";
+        warn.title = issues.join("\n");
+        warn.setAttribute("aria-label", `${issues.length} issue${issues.length > 1 ? "s" : ""}`);
+        button.append(warn);
+      }
       button.addEventListener("click", () => {
         state.selectedId = event.id;
         renderEvents();
@@ -546,6 +659,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       tree.replaceChildren();
 
       if (!event) {
+        $("#detailMeta").textContent = "Event parameters";
         if (title) title.textContent = "Waiting for events";
         if (copyName) copyName.disabled = true;
         if (copyJson) copyJson.disabled = true;
@@ -563,6 +677,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (copyName) copyName.disabled = false;
       if (copyJson) copyJson.disabled = false;
+
+      const clock = event.timestamp ? new Date(event.timestamp).toLocaleTimeString([], {hour12: false}) + `.${String(event.timestamp % 1000).padStart(3, "0")}` : "";
+      $("#detailMeta").textContent = [sourceLabel(event), clock, relativeTime(event)].filter(Boolean).join(" · ");
+
+      const issues = eventIssues.get(String(event.id));
+      if (issues) {
+        const box = document.createElement("div");
+        box.className = "issue-box";
+        const heading = document.createElement("b");
+        heading.textContent = `${issues.length} issue${issues.length > 1 ? "s" : ""} found`;
+        const list = document.createElement("ul");
+        for (const issue of issues) {
+          const item = document.createElement("li");
+          item.textContent = issue;
+          list.append(item);
+        }
+        box.append(heading, list);
+        tree.append(box);
+      }
 
       const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
 
@@ -653,6 +786,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  // [selector, setting, default, toast when on, toast when off]
+  const SETTING_TOGGLES = [
+    ["#persistToggle", "persistEvents", false, "Events now kept across pages", "Events clear on each page load"],
+    ["#networkToggle", "networkEnabled", true, "Network hits captured", "Network hits not captured"]
+  ];
+  function syncSettingToggles() {
+    for (const [selector, setting, fallback] of SETTING_TOGGLES) {
+      const toggle = $(selector);
+      if (toggle) toggle.checked = typeof state.settings[setting] === "boolean" ? state.settings[setting] : fallback;
+    }
+  }
+
   function applyState(response) {
     state.events = deduplicateAndSequence(response?.events || []);
     state.gtmId = response?.gtmId || "";
@@ -675,6 +820,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const shopifyToggle = $("#shopifyToggle");
     if (shopifyToggle) shopifyToggle.checked = state.settings.shopifyEnabled === true;
+    syncSettingToggles();
 
     // Website is filled only when this site already has saved GTM code (no auto-detect)
     const gtmWebsite = $("#gtmWebsite");
@@ -889,6 +1035,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       const response = await send({type: "DLPRO_SETTINGS", settings: {shopifyEnabled: event.target.checked}});
       if (response?.settings) state.settings = response.settings;
       toast(event.target.checked ? "Shopify capture enabled" : "Shopify capture disabled");
+    });
+  }
+
+  for (const [selector, setting, , onText, offText] of SETTING_TOGGLES) {
+    $(selector)?.addEventListener("change", async (event) => {
+      const response = await send({type: "DLPRO_SETTINGS", settings: {[setting]: event.target.checked}});
+      if (response?.settings) state.settings = response.settings;
+      toast(event.target.checked ? onText : offText);
     });
   }
 
@@ -1148,6 +1302,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       state.settings = changes.settings.newValue || state.settings;
       const shopifyToggle = $("#shopifyToggle");
       if (shopifyToggle) shopifyToggle.checked = state.settings.shopifyEnabled === true;
+      syncSettingToggles();
       const highlightInput = $("#highlightInput");
       if (highlightInput) highlightInput.value = (state.settings.highlightKeys || []).join(", ");
       renderDetails();

@@ -61,6 +61,9 @@
   --tag-bg: #f1f3f4;
   --tag-color: #5f6368;
   --switch-off: #bdc1c6;
+  --warn: #b06000;
+  --warn-bg: #fef7e0;
+  --warn-border: #f9dd9a;
 }
 
 .dark, :root.dark, body.dark {
@@ -118,6 +121,9 @@
   --tag-bg: #333537;
   --tag-color: #9aa0a6;
   --switch-off: #5f6368;
+  --warn: #fdd663;
+  --warn-bg: rgba(253, 214, 99, 0.08);
+  --warn-border: rgba(253, 214, 99, 0.3);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -176,6 +182,9 @@
     --tag-bg: #333537;
     --tag-color: #9aa0a6;
     --switch-off: #5f6368;
+    --warn: #fdd663;
+    --warn-bg: rgba(253, 214, 99, 0.08);
+    --warn-border: rgba(253, 214, 99, 0.3);
   }
 }
 
@@ -1415,4 +1424,87 @@ html, body {
   .side-panel .action-button span {
     display: none;
   }
+}
+
+/* =========================================================================
+   Event Row Meta, Issues & Page Dividers
+   ========================================================================= */
+.event-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.event-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.event-warn {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--bg-app);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.page-divider {
+  margin: 8px 6px 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-line);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page-divider:first-child {
+  margin-top: 2px;
+  border-top: 0;
+}
+
+#detailMeta {
+  letter-spacing: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issue-box {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--text-main);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.issue-box b {
+  color: var(--warn);
+}
+
+.issue-box ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.filters {
+  flex-wrap: wrap;
 }
