@@ -1288,6 +1288,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     toast(`Deleted ${name}`);
     await loadCookies();
   });
+  // Clears only cached files (not cookies or logins) for the current site
+  $("#clearCacheButton")?.addEventListener("click", async () => {
+    try {
+      const origin = new URL(activeTab?.url || "").origin;
+      await chrome.browsingData.removeCache({origins: [origin], since: 0});
+      toast(`Cache cleared for ${new URL(origin).hostname}. Reload the page to fetch fresh files.`);
+    } catch (_) {
+      toast("Could not clear the cache for this page");
+    }
+  });
   $("#refreshButton")?.addEventListener("click", () => {
     if (state.tabId) chrome.tabs.reload(state.tabId);
     if (state.filter === "cookies") setTimeout(loadCookies, 1500);

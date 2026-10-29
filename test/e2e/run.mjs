@@ -124,6 +124,11 @@ try {
   await sleep(800);
   assert.strictEqual(await evaluate(extSession, `chrome.cookies.get({url: "${BASE}/", name: "_fbp"}).then((c) => c === null)`), true, "Delete cookie should remove it");
 
+  // Clear cache button clears the site's cached files and reports it
+  await evaluate(extSession, `document.getElementById("clearCacheButton").click()`);
+  await sleep(600);
+  assert(/Cache cleared for/.test(await evaluate(extSession, `document.getElementById("toast").textContent`)), "clear cache should confirm in a toast");
+
   console.log("e2e: all checks passed");
 } catch (error) {
   console.error("e2e FAILED:", error.message);
