@@ -109,7 +109,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const name = event.eventName || event.name || event.event || (payload && (payload.event || payload.name)) || "Data Push";
     const page = event.page?.id ?? "";
 
-    if (src === "network") return `network:${event.id}`;
 
     if (src === "shopify" && payload && typeof payload === "object") {
       const sId = payload.id || payload.clientId || payload.data?.id;
@@ -223,7 +222,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     return (state.filter === "cookies" ? state.cookies : state.filter === "storage" ? state.storage : state.filter === "setup" ? state.setup : state.events).filter((event) => {
       if (state.filter === "dataLayer" && (event.sourceType !== "dataLayer" || isGtm(event))) return false;
       if (state.filter === "gtm" && !isGtm(event)) return false;
-      if (state.filter === "network" && event.sourceType !== "network") return false;
       if (!query) return true;
       const rawName = event.eventName || event.name || event.event || "";
       const payload = event.payload !== undefined ? event.payload : (event.data !== undefined ? event.data : event);
@@ -235,7 +233,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sourceLabel = (event) => event.sourceType === "setup" ? event.meta
     : event.sourceType === "storage" ? `${event.payload.Storage} · ${event.payload.Size}`
     : event.sourceType === "cookie" ? `${event.payload.Platform} · ${event.payload.Expires === "Session" ? "Session" : "Persistent"}`
-    : event.sourceType === "network" ? (event.payload?.platform || "Network")
     : isGtm(event) ? "GTM" : "DataLayer";
 
   // Seconds since this event's page load (or the first event of that page when the load time is unknown)
@@ -366,7 +363,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const counts = {
       dataLayer: state.events.filter((e) => e.sourceType === "dataLayer" && !isGtm(e)).length,
       gtm: state.events.filter(isGtm).length,
-      network: state.events.filter((e) => e.sourceType === "network").length,
       cookies: state.cookies.length
     };
     document.querySelectorAll("[data-count]").forEach((el) => {
@@ -889,7 +885,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   // [selector, setting, default, toast when on, toast when off]
   const SETTING_TOGGLES = [
     ["#persistToggle", "persistEvents", false, "Events now kept across pages", "Events clear on each page load"],
-    ["#networkToggle", "networkEnabled", true, "Network hits captured", "Network hits not captured"],
     ["#tagHighlightToggle", "tagHighlight", true, "Tags in GTM Preview will be coloured", "Tag colouring turned off"],
     ["#workspaceFilterToggle", "workspaceFilter", true, "GTM workspace type filter on", "GTM workspace type filter off"],
     ["#sandboxToggle", "shopifyGtmPreview", true, "Sandbox dataLayer now pushed to the page's GTM", "Sandbox dataLayer no longer pushed"]

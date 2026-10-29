@@ -1,4 +1,4 @@
-const MAX_EVENTS_PER_TAB = 400;
+const MAX_EVENTS_PER_TAB = 200;
 const queueByTab = new Map();
 // In-memory dedup keys per tab, so each incoming event doesn't re-stringify every stored event.
 // Rebuilt lazily from storage after a service-worker restart.
@@ -90,7 +90,6 @@ function getEventDedupKey(event) {
   const name = event.eventName || (payload && (payload.event || payload.name)) || "Data Push";
   const page = event.page?.id ?? "";
 
-  if (src === "network") return `network:${event.id}`;
 
   if (src === "shopify" && payload && typeof payload === "object") {
     const sId = payload.id || payload.clientId || payload.data?.id;
@@ -591,113 +590,3 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queueByTab.delete(tabId);
   dedupKeysByTab.delete(tabId);
 });
-
-// Network hits: the requests GA4, Meta and Google Ads actually send, so a dataLayer push can be
-// checked against what reached the platform.
-// shortcut: known Google/Meta hosts only; server-side GTM on a custom domain is not caught.
-const NETWORK_URLS = [
-  "*://*.google-analytics.com/*",
-  "*://*.analytics.google.com/*",
-  "*://*.facebook.com/tr*",
-  "*://*.googleadservices.com/pagead/*",
-  "*://*.doubleclick.net/pagead/*"
-];
-
-const GA4_ITEM_KEYS = {id: "item_id", nm: "item_name", br: "item_brand", ca: "item_category", va: "item_variant", pr: "price", qt: "quantity", cp: "coupon", ds: "discount", af: "affiliation", lp: "index"};
-const numberOr = (value) => (value !== "" && Number.isFinite(Number(value)) ? Number(value) : value);
-
-function parseGa4Item(raw) {
-  const item = {};
-  for (const part of raw.split("~")) {
-    const key = part.slice(0, 2);
-    item[GA4_ITEM_KEYS[key] || key] = ["pr", "qt", "ds", "lp"].includes(key) ? numberOr(part.slice(2)) : part.slice(2);
-  }
-  return item;
-}
-
-function parseGa4Hit(params) {
-  const hit = {platform: "GA4", event: params.get("en") || "", measurement_id: params.get("tid") || "", params: {}, user_properties: {}, items: [], other: {}};
-  for (const [key, value] of params) {
-    if (key.startsWith("ep.")) hit.params[key.slice(3)] = value;
-    else if (key.startsWith("epn.")) hit.params[key.slice(4)] = numberOr(value);
-    else if (key.startsWith("up.")) hit.user_properties[key.slice(3)] = value;
-    else if (key.startsWith("upn.")) hit.user_properties[key.slice(4)] = numberOr(value);
-    else if (/^pr\d+$/.test(key)) hit.items.push(parseGa4Item(value));
-    else if (key === "cu") hit.params.currency = value;
-    else if (key === "dl") hit.page_location = value;
-    else if (key === "cid") hit.client_id = value;
-    else if (!["en", "tid"].includes(key)) hit.other[key] = value;
-  }
-  if (!hit.items.length) delete hit.items;
-  return hit;
-}
-
-function parseNetworkHit(details) {
-  let url;
-  try { url = new URL(details.url); } catch (_) { return []; }
-  const bytes = details.requestBody?.raw?.[0]?.bytes;
-  const body = bytes ? new TextDecoder().decode(bytes) : "";
-
-  if (/\/g\/collect$/.test(url.pathname)) {
-    // A batched GA4 request carries one event per body line; URL params are shared
-    const lines = body.split("\n").map((line) => line.trim()).filter(Boolean);
-    return (lines.length ? lines : [""]).map((line) => {
-      const params = new URLSearchParams(url.search);
-      for (const [key, value] of new URLSearchParams(line)) params.set(key, value);
-      const hit = parseGa4Hit(params);
-      return {name: `GA4 · ${hit.event || "hit"}`, payload: hit};
-    });
-  }
-
-  if (/facebook\.com$/.test(url.hostname) && url.pathname.startsWith("/tr")) {
-    const params = new URLSearchParams(url.search);
-    for (const [key, values] of Object.entries(details.requestBody?.formData || {})) params.set(key, values[0]);
-    const hit = {platform: "Meta", event: params.get("ev") || "", pixel_id: params.get("id") || "", event_id: params.get("eid") || "", custom_data: {}, user_data: {}, other: {}};
-    for (const [key, value] of params) {
-      const match = key.match(/^(cd|ud)\[(.+)\]$/);
-      if (match) (match[1] === "cd" ? hit.custom_data : hit.user_data)[match[2]] = match[1] === "cd" && key !== "cd[content_ids]" ? numberOr(value) : value;
-      else if (!["ev", "id", "eid"].includes(key)) hit.other[key] = value;
-    }
-    return [{name: `Meta · ${hit.event || "hit"}`, payload: hit}];
-  }
-
-  const ads = url.pathname.match(/^\/pagead\/(conversion|viewthroughconversion)\/(\d+)/);
-  if (ads) {
-    const params = Object.fromEntries(url.searchParams);
-    const hit = {platform: "Google Ads", event: ads[1] === "conversion" ? "conversion" : "remarketing", conversion_id: `AW-${ads[2]}`, label: params.label || "", value: numberOr(params.value ?? ""), currency_code: params.currency_code || "", transaction_id: params.oid || "", other: params};
-    return [{name: `Google Ads · ${hit.event}`, payload: hit}];
-  }
-  return [];
-}
-
-function appendNetworkEvents(tabId, hits) {
-  return enqueue(tabId, async () => {
-    const key = eventKey(tabId);
-    const stored = await chrome.storage.local.get(["settings", "extension_enabled", key, navKey(tabId)]);
-    if (stored.extension_enabled === false || stored.settings?.networkEnabled === false) return;
-    const events = Array.isArray(stored[key]) ? stored[key] : [];
-    for (const event of hits) {
-      event.page = stored[navKey(tabId)] || null;
-      event.sequence = events.length + 1;
-      events.push(event);
-    }
-    if (events.length > MAX_EVENTS_PER_TAB) {
-      events.splice(0, events.length - MAX_EVENTS_PER_TAB);
-      for (let i = 0; i < events.length; i++) events[i].sequence = i + 1;
-      dedupKeysByTab.delete(tabId);
-    }
-    await chrome.storage.local.set({[key]: events});
-    await setBadge(tabId, events.length);
-  }).catch(() => {});
-}
-
-let networkSequence = 0;
-chrome.webRequest.onBeforeRequest.addListener((details) => {
-  if (details.tabId < 0) return;
-  const hits = parseNetworkHit(details);
-  if (!hits.length) return;
-  const timestamp = Math.round(details.timeStamp);
-  appendNetworkEvents(details.tabId, hits.map(({name, payload}) => ({
-    id: `net-${timestamp}-${++networkSequence}`, sourceType: "network", eventName: name, payload, url: details.initiator || "", timestamp
-  })));
-}, {urls: NETWORK_URLS}, ["requestBody"]);
