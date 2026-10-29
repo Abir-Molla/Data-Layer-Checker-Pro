@@ -362,7 +362,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {code, gtmId};
   }
 
+  function updateCounts() {
+    const counts = {
+      dataLayer: state.events.filter((e) => e.sourceType === "dataLayer" && !isGtm(e)).length,
+      gtm: state.events.filter(isGtm).length,
+      network: state.events.filter((e) => e.sourceType === "network").length,
+      cookies: state.cookies.length
+    };
+    document.querySelectorAll("[data-count]").forEach((el) => {
+      const n = counts[el.dataset.count] || 0;
+      el.textContent = String(n);
+      el.hidden = !n;
+    });
+  }
+
   function renderEvents() {
+    updateCounts();
     state.events = deduplicateAndSequence(state.events);
     eventIssues = computeIssues();
     const visible = filteredEvents().slice().reverse();
@@ -1381,6 +1396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     renderEvents();
   }
+  chrome.cookies?.getAll({url: activeTab?.url}).then((list) => { if (!state.cookies.length) { state.cookies = list.sort((a, b) => a.name.localeCompare(b.name)).map(cookieEvent); updateCounts(); } }).catch(() => {});
   $("#deleteCookieBtn")?.addEventListener("click", async () => {
     const event = selectedEvent();
     if (event?.sourceType === "storage") {
