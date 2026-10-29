@@ -45,3 +45,24 @@
 .toast{font-size:12px;padding:8px 13px}
 
 .filters .filter{flex:1;height:28px}
+
+/* Event detail: Table / JSON toggle and grouped key-value tables */
+.tree-tools{gap:8px}
+.tree-tools #detailMeta{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view-toggle{display:flex;border:1px solid var(--border-input);border-radius:7px;overflow:hidden;flex:none}
+.view-toggle button{font:inherit;font-size:11px;font-weight:600;padding:3px 10px;border:0;background:transparent;color:var(--text-muted);cursor:pointer}
+.view-toggle button[aria-selected="true"]{background:var(--bg-active);color:var(--blue)}
+.details[data-view="table"] .tree-actions{display:none}
+.kv-sections{display:flex;flex-direction:column;gap:14px}
+.kv-section h2{margin:0;padding:6px 12px;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--blue);background:var(--bg-active);border:1px solid var(--border-line);border-bottom:0;border-radius:8px 8px 0 0}
+.kv-table{border:1px solid var(--border-line);border-radius:0 0 8px 8px;overflow:hidden}
+.kv-row{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:12px;padding:6px 12px;font-size:12px;line-height:1.45;cursor:pointer}
+.kv-row+.kv-row{border-top:1px solid var(--border-line)}
+.kv-row:hover{background:var(--bg-hover)}
+.kv-key{color:var(--json-key);font-weight:600;overflow-wrap:anywhere}
+.kv-value{color:var(--text-main);overflow-wrap:anywhere;min-width:0}
+.kv-value.number{color:var(--json-number)}
+.kv-value.boolean{color:var(--json-boolean)}
+.kv-value.null{color:var(--json-null)}
+.kv-value a{color:var(--blue)}
+@media (max-width:600px){.kv-row{grid-template-columns:1fr;gap:2px}}

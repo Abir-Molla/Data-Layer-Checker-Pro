@@ -171,7 +171,7 @@
             <button id="copyEventJsonBtn" data-action="copy-json" class="action-button" disabled><svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M13 5V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H5"/></svg><span>Copy JSON</span></button>
           </div>
         </div>
-        <div class="tree-tools"><span id="detailMeta">Event parameters</span><div><button id="expandAll" class="mini-button">Expand all</button><button id="collapseAll" class="mini-button">Collapse all</button></div></div>
+        <div class="tree-tools"><span id="detailMeta">Event parameters</span><div class="view-toggle" role="tablist" aria-label="Event view"><button id="viewTable" data-view="table" role="tab">Table</button><button id="viewJson" data-view="json" role="tab">JSON</button></div><div class="tree-actions"><button id="expandAll" class="mini-button">Expand all</button><button id="collapseAll" class="mini-button">Collapse all</button></div></div>
         <div id="jsonTree" class="json-tree"><div class="empty-state"><div class="empty-symbol">{ }</div><b>No events captured yet</b><span>Interact with the page to see dataLayer and GTM events here.</span></div></div>
       </section>
     </main>

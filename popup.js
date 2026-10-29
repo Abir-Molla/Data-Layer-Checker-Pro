@@ -49,6 +49,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     settings: {},
     selectedId: null,
     filter: "dataLayer",
+    view: (() => { try { return localStorage.getItem("dlpro_view") === "json" ? "json" : "table"; } catch (_) { return "table"; } })(),
     query: "",
     collapsed: new Set(),
     copied: new Set()
@@ -649,6 +650,63 @@ document.addEventListener("DOMContentLoaded", async () => {
     return paths;
   }
 
+  // Table view: scalars under EVENT, every other object/array as its own section of dotted key / value rows
+  const SECTION_LABELS = {user_data: "CUSTOMER", ecommerce: "ECOMMERCE", items: "ITEMS"};
+  function flattenRows(value, prefix, rows) {
+    if (value !== null && typeof value === "object") {
+      const entries = Array.isArray(value) ? value.map((v, i) => [i, v]) : Object.entries(value);
+      if (!entries.length) rows.push([prefix, Array.isArray(value) ? "[]" : "{}"]);
+      for (const [key, child] of entries) flattenRows(child, prefix ? `${prefix}.${key}` : String(key), rows);
+    } else rows.push([prefix, value]);
+    return rows;
+  }
+  function buildTable(payload) {
+    const sections = new Map();
+    const add = (label, rows) => { if (rows.length) sections.set(label, [...(sections.get(label) || []), ...rows]); };
+    const top = Object.entries(payload).sort(([a], [b]) => (a === "event" ? -1 : b === "event" ? 1 : 0));
+    add("EVENT", top.filter(([key, value]) => (value === null || typeof value !== "object") && !key.startsWith("gtm.")));
+    add("GTM", top.filter(([key]) => key.startsWith("gtm.")).map(([key, value]) => [key, value !== null && typeof value === "object" ? JSON.stringify(value) : value]));
+    for (const [key, value] of top) {
+      if (value === null || typeof value !== "object" || key.startsWith("gtm.")) continue;
+      const label = SECTION_LABELS[key] ? `${SECTION_LABELS[key]} · ${key}` : key.toUpperCase();
+      add(label, flattenRows(value, key, []));
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "kv-sections";
+    for (const [label, rows] of sections) {
+      const section = document.createElement("section");
+      section.className = "kv-section";
+      const head = document.createElement("h2");
+      head.textContent = label;
+      const table = document.createElement("div");
+      table.className = "kv-table";
+      for (const [key, value] of rows) {
+        const row = document.createElement("div");
+        row.className = "kv-row";
+        row.title = "Click to copy value";
+        const k = document.createElement("span");
+        k.className = "kv-key";
+        k.textContent = key;
+        const v = document.createElement("span");
+        const type = value === null ? "null" : typeof value;
+        v.className = `kv-value ${type}`;
+        const text = value === null ? "null" : String(value);
+        if (type === "string" && /^https?:\/\//.test(text)) {
+          const link = document.createElement("a");
+          link.href = text; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = text;
+          link.addEventListener("click", (e) => e.stopPropagation());
+          v.append(link);
+        } else v.textContent = text;
+        row.addEventListener("click", () => copyText(text));
+        row.append(k, v);
+        table.append(row);
+      }
+      section.append(head, table);
+      wrap.append(section);
+    }
+    return wrap;
+  }
+
   function renderDetails() {
     try {
       resetActionButtons();
@@ -705,6 +763,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         row.className = "json-row json-kv-row";
         addValue(row, payload);
         tree.append(row);
+        return;
+      }
+
+      if (state.view === "table" && !Array.isArray(payload) && Object.keys(payload).length) {
+        tree.append(buildTable(payload));
         return;
       }
 
@@ -1104,6 +1167,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       injectButton.disabled = false;
       injectButton.textContent = label;
       if (response?.ok) {
+        clearGtmDraft();
         $("#gtmWebsite").value = site;
         setInjectButtonMode(true);
         if (response.reloaded) {
@@ -1125,6 +1189,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // Unsaved Website / GTM code survive closing the popup; cleared once saved or removed
+  const GTM_DRAFT_KEY = "dlpro_gtm_draft";
+  const saveGtmDraft = () => chrome.storage.local.set({[GTM_DRAFT_KEY]: {website: $("#gtmWebsite")?.value || "", code: $("#gtmCodeInput")?.value || ""}}).catch(() => {});
+  const clearGtmDraft = () => chrome.storage.local.remove(GTM_DRAFT_KEY).catch(() => {});
+  $("#gtmWebsite")?.addEventListener("input", saveGtmDraft);
+  $("#gtmCodeInput")?.addEventListener("input", saveGtmDraft);
+  chrome.storage.local.get(GTM_DRAFT_KEY).then((stored) => {
+    const draft = stored[GTM_DRAFT_KEY];
+    if (draft?.website) $("#gtmWebsite").value = draft.website;
+    if (draft?.code) $("#gtmCodeInput").value = draft.code;
+  }).catch(() => {});
+
   const removeGtmButton = $("#removeGtmButton");
   if (removeGtmButton) {
     removeGtmButton.addEventListener("click", async () => {
@@ -1139,6 +1215,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (gtmWebsite) gtmWebsite.value = "";
         const gtmCodeInput = $("#gtmCodeInput");
         if (gtmCodeInput) gtmCodeInput.value = "";
+        clearGtmDraft();
         setInjectButtonMode(false);
         if (typeof response.remainingGtm !== "string") {
           toast(`GTM code removed for ${site}`);
@@ -1234,6 +1311,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
   }
+
+  const detailsPane = $(".details");
+  function applyView() {
+    detailsPane.dataset.view = state.view;
+    document.querySelectorAll(".view-toggle button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === state.view)));
+  }
+  document.querySelectorAll(".view-toggle button").forEach((b) => b.addEventListener("click", () => {
+    state.view = b.dataset.view;
+    try { localStorage.setItem("dlpro_view", state.view); } catch (_) {}
+    applyView();
+    renderDetails();
+  }));
+  applyView();
 
   const expandAllBtn = $("#expandAll");
   if (expandAllBtn) {

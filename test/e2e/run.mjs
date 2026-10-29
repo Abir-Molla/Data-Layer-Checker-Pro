@@ -104,6 +104,15 @@ try {
   const rules = await evaluate(extSession, "chrome.declarativeNetRequest.getDynamicRules().then((r) => r.length)");
   assert.strictEqual(rules, 0, "CSP rule should be gone after Remove");
 
+  // Unsaved Website / GTM code survive closing and reopening the popup
+  await evaluate(extSession, `(() => { for (const [id, v] of [["gtmWebsite", "https://draft.example/"], ["gtmCodeInput", "GTM-DRAFT1 pending"]]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event("input", {bubbles: true})); } })()`);
+  await sleep(300);
+  console.log("stored draft:", JSON.stringify(await evaluate(extSession, "chrome.storage.local.get(\"dlpro_gtm_draft\")")));
+  await evaluate(extSession, "location.reload()").catch(() => {});
+  await sleep(1500);
+  const draftFields = await evaluate(extSession, `document.getElementById("gtmWebsite").value + "|" + document.getElementById("gtmCodeInput").value`);
+  assert.strictEqual(draftFields, "https://draft.example/|GTM-DRAFT1 pending", "draft fields should survive a popup reopen");
+
   console.log("e2e: all checks passed");
 } catch (error) {
   console.error("e2e FAILED:", error.message);
