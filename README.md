@@ -7,7 +7,7 @@
 **Debug GTM with one light extension.**
 DataLayer, GTM, cookies, storage and Tag Assistant tools, in a single Chrome extension.
 
-![Version](https://img.shields.io/badge/version-1.0.50-34d3c4?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.51-34d3c4?style=flat-square)
 ![Manifest](https://img.shields.io/badge/Chrome-Manifest%20V3-2a6f7a?style=flat-square)
 ![Size](https://img.shields.io/badge/size-~240%20KB-0b2630?style=flat-square)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-0b2630?style=flat-square)
@@ -30,7 +30,7 @@ DataLayer, GTM, cookies, storage and Tag Assistant tools, in a single Chrome ext
 | **Storage** | `localStorage` and `sessionStorage`, grouped by the tool that wrote them. Parsed JSON, copy and delete. |
 | **Network** *(off by default)* | The GA4, Meta and Google Ads requests a page really sends. The listener is only attached while you switch it on. |
 | **GTM Preview Loader** | Load your own GTM container on a site you are testing, including pages that block scripts, such as Shopify checkout. |
-| **Tag Assistant tools** | Status bar on every tag card, a header filter (search and tag types), and a label on hits Google flags with issues. |
+| **Tag Assistant tools** | Colour bar on every tag card (by platform: GA4, Google Ads, Meta, TikTok, Google tag; red for failed, amber for issues, grey for not fired), a header filter (search and tag types), and a label on hits Google flags with issues. |
 | **GTM workspace tools** | Type dropdown on Tags, Triggers and Variables, Built-In Variables folded away, a pencil on variable fields to edit that variable in place, and a copy button for the container ID. |
 | **Side panel** | Keep it open next to the page while you click through a funnel. |
 

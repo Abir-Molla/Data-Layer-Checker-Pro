@@ -1,7 +1,20 @@
-// Tag Assistant (GTM Preview): colour tag cards by status, flag hits Google marks as having issues, and search tags
+// Tag Assistant (GTM Preview): colour tag cards by platform (failed, warning and not-fired keep their status colour), flag hits Google marks as having issues, and search tags
 (() => {
   const STYLE_ID = "dlpro-tag-style";
   const STATUS_COLOR = {fired: "#22c55e", failed: "#ef4444", warning: "#f59e0b", notfired: "#9ca3af"};
+  // A tag that fired cleanly gets its platform's colour; anything else keeps the status colour above
+  const PLATFORM_COLOR = {ga4: "#f97316", ads: "#3b82f6", meta: "#a855f7", tiktok: "#ec4899", gtag: "#14b8a6"};
+  const PLATFORM_RULES = [["meta", /facebook|meta\b|fbq|capi/], ["tiktok", /tiktok|ttq/], ["ga4", /ga4|analytics/], ["ads", /google ads|adwords|remarketing|conversion linker|floodlight/]];
+  // shortcut: guessed from the tag type, then the tag name. Unknown tags (Custom HTML, other vendors) stay green. Add a line to PLATFORM_RULES for a new platform.
+  function platformOf(card) {
+    const type = (card.querySelector(".wd-nominated-tag-type")?.textContent || "").toLowerCase();
+    for (const text of [type, nameOf(card).toLowerCase()]) {
+      const hit = PLATFORM_RULES.find(([, re]) => re.test(text));
+      if (hit) return hit[0];
+    }
+    return /^google tag$/.test(type.trim()) ? "gtag" : "";
+  }
+
   // Tag cards only: the hit boxes inside a tag's details reuse the same card classes
   const CARD = ".tags-tab__tag.gtm-debug-card:not(.gtag-hit-info)";
   const warned = new Set(); // tag names whose details showed a hit with issues
@@ -121,7 +134,10 @@
     for (const card of document.querySelectorAll(CARD)) {
       // "Tag Settings" entries are not tags: leave them uncoloured
       if (card.closest(".tags-tab__settings-tags")) { delete card.dataset.dlproStatus; continue; }
-      card.dataset.dlproStatus = statusOf(card);
+      const status = statusOf(card);
+      card.dataset.dlproStatus = status;
+      const platform = status === "fired" ? platformOf(card) : "";
+      if (platform) card.dataset.dlproPlatform = platform; else delete card.dataset.dlproPlatform;
     }
   }
 
@@ -129,7 +145,7 @@
     document.getElementById(STYLE_ID)?.remove();
     document.querySelectorAll(".dlpro-issue-chip, .dlpro-filter").forEach((el) => el.remove());
     document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
-    document.querySelectorAll(`${CARD}[data-dlpro-status]`).forEach((card) => { delete card.dataset.dlproStatus; });
+    document.querySelectorAll(`${CARD}[data-dlpro-status]`).forEach((card) => { delete card.dataset.dlproStatus; delete card.dataset.dlproPlatform; });
     if (!on) return;
     const style = document.createElement("style");
     style.id = STYLE_ID;
@@ -138,6 +154,7 @@
       // Pseudo-elements, so other extensions that restyle the card's box-shadow do not hide the colours
       `${CARD}[data-dlpro-status]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:4px 0 0 4px;background:var(--s)}`,
       ...Object.entries(STATUS_COLOR).map(([k, c]) => `${CARD}[data-dlpro-status="${k}"]{--s:${c}}`),
+      ...Object.entries(PLATFORM_COLOR).map(([k, c]) => `${CARD}[data-dlpro-status="fired"][data-dlpro-platform="${k}"]{--s:${c}}`),
       `[data-dlpro-hidden]{display:none!important}`,
       `.dlpro-filter{position:relative;margin:0 12px 0 auto;align-self:center}`,
       `.dlpro-filter__button{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid #dadce0;border-radius:18px;background:#fff;color:#3c4043;font:500 13px Roboto,Arial,sans-serif;cursor:pointer;outline:none}`,

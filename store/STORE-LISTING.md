@@ -29,7 +29,7 @@ DataLayer Checker Pro shows what your page and your tags are really doing, in a 
 - Storage: localStorage and sessionStorage grouped by the tool that wrote them.
 - Network (off by default): the GA4, Meta and Google Ads requests a page really sends.
 - GTM Preview Loader: load your own GTM container on a site you are testing, even on pages that block scripts, such as Shopify checkout.
-- Tag Assistant tools: a status bar on tag cards, a header filter (search tags and variables, filter by tag type) and a label on hits Google flags with issues.
+- Tag Assistant tools: a colour bar on tag cards (by platform, with red for failed tags), a header filter (search tags and variables, filter by tag type) and a label on hits Google flags with issues.
 - GTM workspace tools: a type dropdown on Tags, Triggers and Variables, Built-In Variables folded away, a pencil to edit a variable from a tag, an optional switch to hide the container quality notice, and a copy button for the container ID.
 - Side panel, dark and light themes.
 
