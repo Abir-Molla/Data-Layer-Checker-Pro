@@ -113,6 +113,17 @@ try {
   const draftFields = await evaluate(extSession, `document.getElementById("gtmWebsite").value + "|" + document.getElementById("gtmCodeInput").value`);
   assert.strictEqual(draftFields, "https://draft.example/|GTM-DRAFT1 pending", "draft fields should survive a popup reopen");
 
+  // Cookie Scanner lists the page's cookies with a platform guess, and Delete removes one
+  await evaluate(extSession, `chrome.cookies.set({url: "${BASE}/", name: "_fbp", value: "fb.1.123.456", expirationDate: Date.now() / 1000 + 86400 * 90})`);
+  await evaluate(extSession, `document.querySelector('.filter[data-filter="cookies"]').click()`);
+  await sleep(800);
+  const cookieRow = await evaluate(extSession, `document.querySelector(".event-row .event-name")?.textContent + "|" + document.querySelector(".event-row .event-meta")?.textContent`);
+  assert.strictEqual(cookieRow, "_fbp|Meta Pixel · Persistent", "cookie list should show _fbp as a persistent Meta Pixel cookie");
+  assert((await evaluate(extSession, `document.querySelector(".kv-section h2")?.textContent`)) === "COOKIE", "cookie details should use the COOKIE table");
+  await evaluate(extSession, `document.getElementById("deleteCookieBtn").click()`);
+  await sleep(800);
+  assert.strictEqual(await evaluate(extSession, `chrome.cookies.get({url: "${BASE}/", name: "_fbp"}).then((c) => c === null)`), true, "Delete cookie should remove it");
+
   console.log("e2e: all checks passed");
 } catch (error) {
   console.error("e2e FAILED:", error.message);

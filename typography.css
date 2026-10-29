@@ -7,7 +7,7 @@
 .primary-button{font-size:12px;height:34px}
 .statusbar{height:42px}
 .gtm-badge,.event-count{font-size:12px}
-.sidebar{width:250px}
+.sidebar{width:276px}
 .list-tools{padding:12px}
 .search-box{height:36px}
 .search-box input{font-size:12px}
@@ -44,7 +44,7 @@
 .empty-symbol{font-size:28px}
 .toast{font-size:12px;padding:8px 13px}
 
-.filters .filter{flex:1;height:28px}
+.filters .filter{flex:1 1 auto;height:28px;padding-inline:6px;white-space:nowrap}
 
 /* Event detail: Table / JSON toggle and grouped key-value tables */
 .tree-tools{gap:8px}
@@ -56,7 +56,7 @@
 .kv-sections{display:flex;flex-direction:column;gap:14px}
 .kv-section h2{margin:0;padding:6px 12px;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--blue);background:var(--bg-active);border:1px solid var(--border-line);border-bottom:0;border-radius:8px 8px 0 0}
 .kv-table{border:1px solid var(--border-line);border-radius:0 0 8px 8px;overflow:hidden}
-.kv-row{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:12px;padding:6px 12px;font-size:12px;line-height:1.45;cursor:pointer}
+.kv-row{display:grid;grid-template-columns:minmax(120px,38%) 1fr auto;gap:12px;align-items:start;padding:6px 12px;font-size:12px;line-height:1.45}
 .kv-row+.kv-row{border-top:1px solid var(--border-line)}
 .kv-row:hover{background:var(--bg-hover)}
 .kv-key{color:var(--json-key);font-weight:600;overflow-wrap:anywhere}
@@ -65,4 +65,9 @@
 .kv-value.boolean{color:var(--json-boolean)}
 .kv-value.null{color:var(--json-null)}
 .kv-value a{color:var(--blue)}
-@media (max-width:600px){.kv-row{grid-template-columns:1fr;gap:2px}}
+@media (max-width:600px){.kv-row{grid-template-columns:1fr auto;gap:2px 8px}.kv-row .kv-value{grid-column:1}.kv-row .copy-param{grid-column:2;grid-row:1/3;align-self:center}}
+
+.action-button.danger{color:var(--danger);border-color:var(--danger)}
+.action-button.danger svg{stroke:currentColor;fill:none;height:14px;width:14px}
+.action-button[hidden]{display:none}
+@media (max-width:420px){.master-label{display:none}.top-actions{gap:2px}.top-actions .icon-button{width:28px;height:28px;padding:4px}.topbar{padding-inline:8px}}

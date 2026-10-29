@@ -49,6 +49,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     settings: {},
     selectedId: null,
     filter: "dataLayer",
+    cookies: [],
     view: (() => { try { return localStorage.getItem("dlpro_view") === "json" ? "json" : "table"; } catch (_) { return "table"; } })(),
     query: "",
     collapsed: new Set(),
@@ -212,12 +213,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function selectedEvent() {
     if (state.selectedId === null || state.selectedId === undefined) return null;
-    return state.events.find((event) => String(event.id) === String(state.selectedId)) || null;
+    return [...state.events, ...state.cookies].find((event) => String(event.id) === String(state.selectedId)) || null;
   }
 
   function filteredEvents() {
     const query = state.query.toLowerCase();
-    return state.events.filter((event) => {
+    return (state.filter === "cookies" ? state.cookies : state.events).filter((event) => {
       if (state.filter === "dataLayer" && (event.sourceType !== "dataLayer" || isGtm(event))) return false;
       if (state.filter === "gtm" && !isGtm(event)) return false;
       if (state.filter === "network" && event.sourceType !== "network") return false;
@@ -229,7 +230,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 
-  const sourceLabel = (event) => event.sourceType === "network" ? (event.payload?.platform || "Network")
+  const sourceLabel = (event) => event.sourceType === "cookie" ? `${event.payload.Platform} · ${event.payload.Expires === "Session" ? "Session" : "Persistent"}`
+    : event.sourceType === "network" ? (event.payload?.platform || "Network")
     : isGtm(event) ? "GTM" : "DataLayer";
 
   // Seconds since this event's page load (or the first event of that page when the load time is unknown)
@@ -367,7 +369,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!visible.length) {
       const empty = document.createElement("div");
       empty.className = "no-events";
-      empty.textContent = state.events.length ? "No events match this search or filter." : "No events yet. Interact with the page to start capturing.";
+      empty.textContent = state.filter === "cookies" ? "No cookies found for this page." : state.events.length ? "No events match this search or filter." : "No events yet. Interact with the page to start capturing.";
       eventsList.append(empty);
       if (state.selectedId && !state.events.some((event) => String(event.id) === String(state.selectedId))) {
         state.selectedId = null;
@@ -383,7 +385,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let lastPage;
     for (const event of visible) {
       const pageId = event.page?.id ?? null;
-      if (pageCount > 1 && pageId !== lastPage) {
+      if (pageCount > 1 && pageId !== lastPage && state.filter !== "cookies") {
         const divider = document.createElement("div");
         divider.className = "page-divider";
         divider.textContent = pagePath(event);
@@ -660,11 +662,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else rows.push([prefix, value]);
     return rows;
   }
-  function buildTable(payload) {
+  function buildTable(payload, firstLabel = "EVENT") {
     const sections = new Map();
     const add = (label, rows) => { if (rows.length) sections.set(label, [...(sections.get(label) || []), ...rows]); };
     const top = Object.entries(payload).sort(([a], [b]) => (a === "event" ? -1 : b === "event" ? 1 : 0));
-    add("EVENT", top.filter(([key, value]) => (value === null || typeof value !== "object") && !key.startsWith("gtm.")));
+    add(firstLabel, top.filter(([key, value]) => (value === null || typeof value !== "object") && !key.startsWith("gtm.")));
     add("GTM", top.filter(([key]) => key.startsWith("gtm.")).map(([key, value]) => [key, value !== null && typeof value === "object" ? JSON.stringify(value) : value]));
     for (const [key, value] of top) {
       if (value === null || typeof value !== "object" || key.startsWith("gtm.")) continue;
@@ -683,7 +685,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       for (const [key, value] of rows) {
         const row = document.createElement("div");
         row.className = "kv-row";
-        row.title = "Click to copy value";
         const k = document.createElement("span");
         k.className = "kv-key";
         k.textContent = key;
@@ -697,8 +698,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           link.addEventListener("click", (e) => e.stopPropagation());
           v.append(link);
         } else v.textContent = text;
-        row.addEventListener("click", () => copyText(text));
-        row.append(k, v);
+        const copy = document.createElement("button");
+        copy.className = "copy-param";
+        copy.title = "Copy value";
+        copy.setAttribute("aria-label", `Copy value of ${key}`);
+        copy.innerHTML = COPY_ICON_SVG;
+        copy.addEventListener("click", () => copyText(text, copy));
+        row.append(k, v, copy);
         table.append(row);
       }
       section.append(head, table);
@@ -719,6 +725,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (!event) {
         $("#detailMeta").textContent = "Event parameters";
+        $("#deleteCookieBtn").hidden = true;
         if (title) title.textContent = "Waiting for events";
         if (copyName) copyName.disabled = true;
         if (copyJson) copyJson.disabled = true;
@@ -736,6 +743,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (copyName) copyName.disabled = false;
       if (copyJson) copyJson.disabled = false;
+      $("#deleteCookieBtn").hidden = event.sourceType !== "cookie";
 
       const clock = event.timestamp ? new Date(event.timestamp).toLocaleTimeString([], {hour12: false}) + `.${String(event.timestamp % 1000).padStart(3, "0")}` : "";
       $("#detailMeta").textContent = [sourceLabel(event), clock, relativeTime(event)].filter(Boolean).join(" · ");
@@ -767,7 +775,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (state.view === "table" && !Array.isArray(payload) && Object.keys(payload).length) {
-        tree.append(buildTable(payload));
+        tree.append(buildTable(payload, event.sourceType === "cookie" ? "COOKIE" : "EVENT"));
         return;
       }
 
@@ -1232,6 +1240,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // Cookie Scanner: the page's cookies shown as list items, platform guessed from the cookie name
+  const COOKIE_PLATFORMS = [
+    [/^_ga(_|$)/, "Google Analytics", "Identifies a browser for GA4 / Universal Analytics"],
+    [/^_gid$/, "Google Analytics", "Identifies a browser for 24 hours"],
+    [/^_gcl_|^_gac_|^_gaexp/, "Google Ads", "Stores ad click and conversion linking data"],
+    [/^(IDE|test_cookie|_dcid)$/, "Google DoubleClick", "Ad targeting and conversion measurement"],
+    [/^_fb[pc]$/, "Meta Pixel", "Browser id (_fbp) or ad click id (_fbc) for Meta matching"],
+    [/^_tt[pq]$|^ttclid/, "TikTok Pixel", "TikTok browser or click identifier"],
+    [/^_pin_|^_pinterest/, "Pinterest", "Pinterest tag identifier"],
+    [/^_scid|^sc_at/, "Snapchat", "Snap Pixel identifier"],
+    [/^_cl[ck]|^_clsk/, "Microsoft Clarity", "Session recording identifier"],
+    [/^_hj/, "Hotjar", "Session and recording state"],
+    [/^FPID$|^FPLC$/, "Server-side GTM", "First-party id set by the server container"],
+    [/^_shopify_|^_orig_referrer|^_landing_page|^cart|^secure_customer_sig|^localization|^_tracking_consent|^_cmp_a|^keep_alive/, "Shopify", "Shopify storefront session or cart state"],
+    [/^__kla_id|^_klaviyo/, "Klaviyo", "Klaviyo visitor identifier"]
+  ];
+  function cookieEvent(cookie, index) {
+    const [, platform = "Unknown platform", purpose = "Unknown / site-specific"] = COOKIE_PLATFORMS.find(([re]) => re.test(cookie.name)) || [];
+    const expires = cookie.session || !cookie.expirationDate ? "Session"
+      : `${new Date(cookie.expirationDate * 1000).toLocaleString()} (${Math.max(0, Math.round((cookie.expirationDate * 1000 - Date.now()) / 86400000))} days left)`;
+    return {
+      id: `cookie:${cookie.name}:${cookie.domain}:${cookie.path}`,
+      sequence: index + 1,
+      sourceType: "cookie",
+      eventName: cookie.name,
+      cookieRef: {name: cookie.name, domain: cookie.domain, path: cookie.path, secure: cookie.secure, storeId: cookie.storeId},
+      payload: {Platform: platform, Value: cookie.value, Purpose: purpose, Domain: cookie.domain, Path: cookie.path, Expires: expires,
+        Secure: cookie.secure ? "Yes" : "No", HttpOnly: cookie.httpOnly ? "Yes" : "No", SameSite: cookie.sameSite || "unspecified"}
+    };
+  }
+  async function loadCookies() {
+    try {
+      const cookies = await chrome.cookies.getAll({url: activeTab?.url});
+      state.cookies = cookies.sort((a, b) => a.name.localeCompare(b.name)).map(cookieEvent);
+    } catch (_) {
+      state.cookies = [];
+      toast("Could not read cookies for this page");
+    }
+    renderEvents();
+  }
+  $("#deleteCookieBtn")?.addEventListener("click", async () => {
+    const event = selectedEvent();
+    if (event?.sourceType !== "cookie") return;
+    const {name, domain, path, secure, storeId} = event.cookieRef;
+    await chrome.cookies.remove({url: `${secure ? "https" : "http"}://${domain.replace(/^\./, "")}${path}`, name, storeId}).catch(() => {});
+    toast(`Deleted ${name}`);
+    await loadCookies();
+  });
+  $("#refreshButton")?.addEventListener("click", () => {
+    if (state.tabId) chrome.tabs.reload(state.tabId);
+    if (state.filter === "cookies") setTimeout(loadCookies, 1500);
+  });
+
   const clearButton = $("#clearButton");
   if (clearButton) {
     clearButton.addEventListener("click", async () => {
@@ -1256,6 +1317,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(".filter").forEach((button) => button.addEventListener("click", () => {
     document.querySelectorAll(".filter").forEach((filter) => filter.classList.toggle("active", filter === button));
     state.filter = button.dataset.filter;
+    if (state.filter === "cookies") { loadCookies(); return; }
     renderEvents();
   }));
 
