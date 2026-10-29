@@ -1,6 +1,0 @@
-/* Dark mode for tagmanager.google.com. Active only while gtm-dark.js has put dlpro-dark on <html>.
-   The whole page is inverted, so every GTM screen and our own buttons follow without per-element rules.
-   0.87 turns white into about #212121 (ChatGPT's dark grey); hue-rotate keeps blues blue and orange orange. */
-html.dlpro-dark{background:#fff;filter:invert(.87) hue-rotate(180deg)}
-/* Pictures are inverted back so they look normal. */
-html.dlpro-dark img,html.dlpro-dark video,html.dlpro-dark canvas{filter:invert(1) hue-rotate(180deg)}

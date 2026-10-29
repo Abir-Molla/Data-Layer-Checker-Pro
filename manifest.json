@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DataLayer Checker Pro",
-  "version": "1.0.49",
+  "version": "1.0.50",
   "description": "Debug GTM faster: dataLayer, cookies, storage, consent and Tag Assistant tools in one light extension.",
   "permissions": [
     "activeTab",
@@ -58,18 +58,6 @@
         "gtm-workspace.js"
       ],
       "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://tagmanager.google.com/*"
-      ],
-      "js": [
-        "gtm-dark.js"
-      ],
-      "css": [
-        "gtm-dark.css"
-      ],
-      "run_at": "document_start"
     }
   ]
 }
