@@ -6,10 +6,10 @@
 .dlpro-type-filter:focus,.dlpro-type-filter:focus-visible{outline:none;box-shadow:none}
 .dlpro-type-filter.active{border-color:#1a73e8;color:#1a73e8}
 @media (max-width:760px){.dlpro-type-filter{height:38px;min-width:96px;max-width:46vw;padding-left:10px;font-size:13px}}
-.dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:6px;padding:0;border:0;border-radius:50%;color:#5f6368;background:transparent;cursor:pointer;vertical-align:middle;outline:none}
+.dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin:0 2px 0 -4px;padding:0;border:0;border-radius:50%;color:#5f6368;background:transparent;cursor:pointer;vertical-align:middle;outline:none}
 .dlpro-copy-id:hover{background:rgba(60,64,67,.1)}
 .dlpro-copy-id:focus-visible{background:rgba(60,64,67,.14)}
-.dlpro-copy-id svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}`;
+.dlpro-copy-id svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}`;
   const COPY_SVG = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>';
   const selected = new Map(); // card title -> chosen type, survives GTM re-rendering the table
