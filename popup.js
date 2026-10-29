@@ -380,7 +380,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateCounts();
     state.events = deduplicateAndSequence(state.events);
     eventIssues = computeIssues();
-    const visible = filteredEvents().slice().reverse();
+    const visible = state.filter === "cookies" ? filteredEvents() : filteredEvents().slice().reverse();
     const pageCount = new Set(state.events.map((event) => event.page?.id ?? null)).size;
     eventsList.replaceChildren();
     $("#eventCount").textContent = String(state.events.length);
@@ -402,7 +402,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     let lastPage;
+    let lastGroup;
     for (const event of visible) {
+      if (state.filter === "cookies" && event.payload.Platform !== lastGroup) {
+        lastGroup = event.payload.Platform;
+        const divider = document.createElement("div");
+        divider.className = "page-divider";
+        divider.textContent = `${lastGroup} · ${visible.filter((item) => item.payload.Platform === lastGroup).length}`;
+        eventsList.append(divider);
+      }
       const pageId = event.page?.id ?? null;
       if (pageCount > 1 && pageId !== lastPage && !["cookies", "storage", "setup"].includes(state.filter)) {
         const divider = document.createElement("div");
@@ -1274,10 +1282,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     [/^_scid|^sc_at/, "Snapchat", "Snap Pixel identifier"],
     [/^_cl[ck]|^_clsk/, "Microsoft Clarity", "Session recording identifier"],
     [/^_hj/, "Hotjar", "Session and recording state"],
-    [/^FPID$|^FPLC$/, "Server-side GTM", "First-party id set by the server container"],
+    [/^_gtmeec$/, "Google Tag Manager", "Enhanced conversions data kept by GTM"],
+    [/^FPAU$/, "Google Ads", "First-party Ads user id set by the server container"],
+    [/^FPID$|^FPLC$|^FPGSID$/, "Server-side GTM", "First-party id set by the server container"],
     [/^_shopify_|^_orig_referrer|^_landing_page|^cart|^secure_customer_sig|^localization|^_tracking_consent|^_cmp_a|^keep_alive/, "Shopify", "Shopify storefront session or cart state"],
     [/^__kla_id|^_klaviyo/, "Klaviyo", "Klaviyo visitor identifier"]
   ];
+  const COOKIE_GROUP_ORDER = ["Google Analytics", "Google Ads", "Google DoubleClick", "Google Tag Manager", "Server-side GTM", "Meta Pixel", "TikTok Pixel", "Pinterest", "Snapchat", "Microsoft Clarity", "Hotjar", "Klaviyo", "Shopify", "Unknown platform"];
+  // Cookies grouped by platform, so it is clear which tool each one belongs to
+  function buildCookieList(cookies) {
+    const items = cookies.map((cookie, index) => cookieEvent(cookie, index));
+    const rank = (platform) => { const i = COOKIE_GROUP_ORDER.indexOf(platform); return i < 0 ? COOKIE_GROUP_ORDER.length : i; };
+    items.sort((a, b) => rank(a.payload.Platform) - rank(b.payload.Platform) || a.eventName.localeCompare(b.eventName));
+    items.forEach((item, index) => { item.sequence = index + 1; });
+    return items;
+  }
   function cookieEvent(cookie, index) {
     const [, platform = "Unknown platform", purpose = "Unknown / site-specific"] = COOKIE_PLATFORMS.find(([re]) => re.test(cookie.name)) || [];
     const expires = cookie.session || !cookie.expirationDate ? "Session"
@@ -1295,7 +1314,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function loadCookies() {
     try {
       const cookies = await chrome.cookies.getAll({url: activeTab?.url});
-      state.cookies = cookies.sort((a, b) => a.name.localeCompare(b.name)).map(cookieEvent);
+      state.cookies = buildCookieList(cookies);
     } catch (_) {
       state.cookies = [];
       toast("Could not read cookies for this page");
@@ -1398,7 +1417,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     renderEvents();
   }
-  chrome.cookies?.getAll({url: activeTab?.url}).then((list) => { if (!state.cookies.length) { state.cookies = list.sort((a, b) => a.name.localeCompare(b.name)).map(cookieEvent); updateCounts(); } }).catch(() => {});
+  chrome.cookies?.getAll({url: activeTab?.url}).then((list) => { if (!state.cookies.length) { state.cookies = buildCookieList(list); updateCounts(); } }).catch(() => {});
   $("#deleteCookieBtn")?.addEventListener("click", async () => {
     const event = selectedEvent();
     if (event?.sourceType === "storage") {
