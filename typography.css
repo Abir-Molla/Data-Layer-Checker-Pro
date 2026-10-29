@@ -74,3 +74,12 @@
 @media (max-width:380px){.side-panel .brand strong{font-size:13px}.top-actions .icon-button{width:26px;height:26px;padding:3px}.master-switch{transform:scale(.9)}}
 @media (max-width:340px){.top-actions{gap:0}.topbar{padding-inline:6px}}
 .filters{gap:4px}.filters .filter{font-size:10.5px;padding-inline:5px}
+
+.filter-break{flex-basis:100%;height:0}
+.kv-value.ok{color:var(--green)}
+.kv-value.bad{color:var(--danger)}
+
+.brand-icon.logo-dark{display:none}
+.dark .brand-icon.logo-light,:root.dark .brand-icon.logo-light{display:none}
+.dark .brand-icon.logo-dark,:root.dark .brand-icon.logo-dark{display:block}
+@media (prefers-color-scheme:dark){:root:not(.light) .brand-icon.logo-light{display:none}:root:not(.light) .brand-icon.logo-dark{display:block}}

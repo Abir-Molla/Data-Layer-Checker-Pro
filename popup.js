@@ -51,6 +51,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     filter: "dataLayer",
     cookies: [],
     storage: [],
+    setup: [],
     view: (() => { try { return localStorage.getItem("dlpro_view") === "json" ? "json" : "table"; } catch (_) { return "table"; } })(),
     query: "",
     collapsed: new Set(),
@@ -214,12 +215,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function selectedEvent() {
     if (state.selectedId === null || state.selectedId === undefined) return null;
-    return [...state.events, ...state.cookies, ...state.storage].find((event) => String(event.id) === String(state.selectedId)) || null;
+    return [...state.events, ...state.cookies, ...state.storage, ...state.setup].find((event) => String(event.id) === String(state.selectedId)) || null;
   }
 
   function filteredEvents() {
     const query = state.query.toLowerCase();
-    return (state.filter === "cookies" ? state.cookies : state.filter === "storage" ? state.storage : state.events).filter((event) => {
+    return (state.filter === "cookies" ? state.cookies : state.filter === "storage" ? state.storage : state.filter === "setup" ? state.setup : state.events).filter((event) => {
       if (state.filter === "dataLayer" && (event.sourceType !== "dataLayer" || isGtm(event))) return false;
       if (state.filter === "gtm" && !isGtm(event)) return false;
       if (state.filter === "network" && event.sourceType !== "network") return false;
@@ -231,7 +232,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 
-  const sourceLabel = (event) => event.sourceType === "storage" ? `${event.payload.Storage} · ${event.payload.Size}`
+  const sourceLabel = (event) => event.sourceType === "setup" ? event.meta
+    : event.sourceType === "storage" ? `${event.payload.Storage} · ${event.payload.Size}`
     : event.sourceType === "cookie" ? `${event.payload.Platform} · ${event.payload.Expires === "Session" ? "Session" : "Persistent"}`
     : event.sourceType === "network" ? (event.payload?.platform || "Network")
     : isGtm(event) ? "GTM" : "DataLayer";
@@ -371,7 +373,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!visible.length) {
       const empty = document.createElement("div");
       empty.className = "no-events";
-      empty.textContent = state.filter === "cookies" ? "No cookies found for this page." : state.filter === "storage" ? "Nothing stored in this page's localStorage or sessionStorage." : state.events.length ? "No events match this search or filter." : "No events yet. Interact with the page to start capturing.";
+      empty.textContent = state.filter === "cookies" ? "No cookies found for this page." : state.filter === "storage" ? "Nothing stored in this page's localStorage or sessionStorage." : state.filter === "setup" ? "Nothing detected on this page yet." : state.events.length ? "No events match this search or filter." : "No events yet. Interact with the page to start capturing.";
       eventsList.append(empty);
       if (state.selectedId && !state.events.some((event) => String(event.id) === String(state.selectedId))) {
         state.selectedId = null;
@@ -387,7 +389,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let lastPage;
     for (const event of visible) {
       const pageId = event.page?.id ?? null;
-      if (pageCount > 1 && pageId !== lastPage && state.filter !== "cookies" && state.filter !== "storage") {
+      if (pageCount > 1 && pageId !== lastPage && !["cookies", "storage", "setup"].includes(state.filter)) {
         const divider = document.createElement("div");
         divider.className = "page-divider";
         divider.textContent = pagePath(event);
@@ -664,7 +666,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else rows.push([prefix, value]);
     return rows;
   }
-  function buildTable(payload, firstLabel = "EVENT") {
+  function buildTable(payload, firstLabel = "EVENT", extra = []) {
     const sections = new Map();
     const add = (label, rows) => { if (rows.length) sections.set(label, [...(sections.get(label) || []), ...rows]); };
     const top = Object.entries(payload).sort(([a], [b]) => (a === "event" ? -1 : b === "event" ? 1 : 0));
@@ -675,6 +677,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const label = SECTION_LABELS[key] ? `${SECTION_LABELS[key]} · ${key}` : key.toUpperCase();
       add(label, flattenRows(value, key, []));
     }
+    for (const [label, rows] of extra) add(label, rows);
     const wrap = document.createElement("div");
     wrap.className = "kv-sections";
     for (const [label, rows] of sections) {
@@ -692,7 +695,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         k.textContent = key;
         const v = document.createElement("span");
         const type = value === null ? "null" : typeof value;
-        v.className = `kv-value ${type}`;
+        v.className = `kv-value ${type}${/^✓/.test(String(value)) ? " ok" : /^✗/.test(String(value)) ? " bad" : ""}`;
         const text = value === null ? "null" : String(value);
         if (type === "string" && /^https?:\/\//.test(text)) {
           const link = document.createElement("a");
@@ -777,7 +780,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (state.view === "table" && !Array.isArray(payload) && Object.keys(payload).length) {
-        tree.append(buildTable(payload, event.sourceType === "cookie" ? "COOKIE" : event.sourceType === "storage" ? "STORAGE" : "EVENT"));
+        tree.append(buildTable(payload, event.group || (event.sourceType === "cookie" ? "COOKIE" : event.sourceType === "storage" ? "STORAGE" : "EVENT"), paramChecklist(event)));
         return;
       }
 
@@ -1282,6 +1285,77 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     renderEvents();
   }
+  // Parameter checklist: required / recommended GA4 ecommerce parameters against what the push carries
+  const GA4_PARAMS = (() => {
+    const base = ["currency", "value", "items"];
+    return {
+      view_item_list: {req: ["items"], rec: ["item_list_id", "item_list_name"]},
+      select_item: {req: ["items"], rec: ["item_list_id", "item_list_name"]},
+      view_item: {req: base, rec: []},
+      add_to_cart: {req: base, rec: []},
+      remove_from_cart: {req: base, rec: []},
+      view_cart: {req: base, rec: []},
+      begin_checkout: {req: base, rec: ["coupon"]},
+      add_shipping_info: {req: base, rec: ["coupon", "shipping_tier"]},
+      add_payment_info: {req: base, rec: ["coupon", "payment_type"]},
+      purchase: {req: ["transaction_id", ...base], rec: ["coupon", "shipping", "tax"]},
+      refund: {req: ["transaction_id", "currency", "value"], rec: ["items"]}
+    };
+  })();
+  function paramChecklist(event) {
+    const payload = event.payload;
+    const spec = isDataLayerPush(event) && payload && GA4_PARAMS[payload.event];
+    if (!spec) return [];
+    const data = payload.ecommerce && typeof payload.ecommerce === "object" ? payload.ecommerce : payload;
+    const has = (key) => data[key] !== undefined && data[key] !== null && data[key] !== "";
+    const rows = [...spec.req.map((key) => [key, has(key) ? "✓ present" : "✗ missing (required)"]),
+      ...spec.rec.map((key) => [key, has(key) ? "✓ present" : "– not set (recommended)"])];
+    return [[`CHECKLIST · GA4 ${payload.event}`, rows]];
+  }
+
+  // Setup: pixels, Google consent mode and marketing parameters read from the page
+  const CLICK_IDS = ["gclid", "gbraid", "wbraid", "fbclid", "ttclid", "msclkid", "li_fat_id", "twclid", "epik", "ScCid"];
+  async function loadSetup() {
+    const items = [];
+    const add = (group, name, meta, payload) => items.push({id: `setup:${name}`, sequence: items.length + 1, sourceType: "setup", group, eventName: name, meta, payload});
+    try {
+      const [{result: page}] = await chrome.scripting.executeScript({
+        target: {tabId: state.tabId}, world: "MAIN",
+        func: () => {
+          const gtm = Object.keys(window.google_tag_manager || {});
+          const ics = window.google_tag_data?.ics?.entries || {};
+          const consentValue = (v) => (v === true || v === "granted" ? "granted" : v === false || v === "denied" ? "denied" : "not set");
+          const scripts = [...document.scripts].map((s) => s.src).filter(Boolean);
+          const seen = (re) => scripts.some((src) => re.test(src));
+          return {
+            gtm: gtm.filter((id) => /^GTM-/.test(id)),
+            ga4: gtm.filter((id) => /^G-/.test(id)),
+            ads: gtm.filter((id) => /^AW-/.test(id)),
+            meta: (window.fbq?.getState?.().pixels || []).map((p) => p.id),
+            tiktok: Object.keys(window.ttq?._i || {}),
+            others: [["Microsoft Clarity", /clarity\.ms/], ["Hotjar", /hotjar\.com/], ["LinkedIn Insight", /snap\.licdn\.com/], ["Snap Pixel", /sc-static\.net/], ["Pinterest Tag", /pintrk|ct\.pinterest\.com/], ["Klaviyo", /klaviyo\.com/]].filter(([, re]) => seen(re)).map(([name]) => name),
+            consent: Object.fromEntries(Object.entries(ics).map(([k, v]) => [k, consentValue(v.update !== undefined ? v.update : v.default)])),
+            consentSource: Object.values(ics).some((v) => v.update !== undefined) ? "updated by the site" : "default"
+          };
+        }
+      });
+      for (const [name, ids] of [["Google Tag Manager", page.gtm], ["Google Analytics 4", page.ga4], ["Google Ads", page.ads], ["Meta Pixel", page.meta], ["TikTok Pixel", page.tiktok]]) {
+        if (ids.length) add("PIXEL", name, `${ids.length} ID${ids.length > 1 ? "s" : ""}`, {IDs: ids.join(", ")});
+      }
+      for (const name of page.others) add("PIXEL", name, "script loaded", {Status: "Script found on the page"});
+      const consent = Object.entries(page.consent);
+      add("CONSENT MODE", "Consent Mode", consent.length ? page.consentSource : "not detected",
+        consent.length ? Object.fromEntries(consent) : {Status: "No Google consent mode found on this page"});
+    } catch (_) {
+      toast("Could not read this page");
+    }
+    const query = (() => { try { return new URL(activeTab?.url).searchParams; } catch (_) { return new URLSearchParams(); } })();
+    const marketing = [...query.entries()].filter(([key]) => /^utm_/i.test(key) || CLICK_IDS.includes(key));
+    add("MARKETING PARAMETERS", "Marketing parameters", marketing.length ? `${marketing.length} in the URL` : "none in the URL",
+      marketing.length ? Object.fromEntries(marketing) : {Status: "No UTM or click IDs in the current URL"});
+    state.setup = items;
+    renderEvents();
+  }
   // Storage viewer: the page's localStorage and sessionStorage as list items, read from the top frame
   async function loadStorage() {
     try {
@@ -1336,6 +1410,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (state.tabId) chrome.tabs.reload(state.tabId);
     if (state.filter === "cookies") setTimeout(loadCookies, 1500);
     if (state.filter === "storage") setTimeout(loadStorage, 1500);
+    if (state.filter === "setup") setTimeout(loadSetup, 2500);
   });
 
   const clearButton = $("#clearButton");
@@ -1364,6 +1439,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     state.filter = button.dataset.filter;
     if (state.filter === "cookies") { loadCookies(); return; }
     if (state.filter === "storage") { loadStorage(); return; }
+    if (state.filter === "setup") { loadSetup(); return; }
     renderEvents();
   }));
 

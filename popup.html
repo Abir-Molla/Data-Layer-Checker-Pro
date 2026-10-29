@@ -13,7 +13,7 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <img src="icons/icon48.png" alt="" class="brand-icon">
+        <img src="logo/logo-light.svg" alt="" class="brand-icon logo-light"><img src="logo/logo-dark.svg" alt="" class="brand-icon logo-dark">
         <div class="brand-details">
           <strong>DataLayer Checker <span>Pro</span></strong>
           <div class="domain-row">
@@ -173,7 +173,7 @@
         <div class="list-tools">
           <div class="search-box"><svg viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13 13 4 4"/></svg><input id="searchInput" placeholder="Search events or data" aria-label="Search events or data"></div>
           <div class="filters" role="tablist" aria-label="Event type filter">
-            <button class="filter active" data-filter="dataLayer">DataLayer</button><button class="filter" data-filter="gtm">GTM</button><button class="filter" data-filter="network">Network</button><button class="filter" data-filter="cookies">Cookies</button><button class="filter" data-filter="storage">Storage</button>
+            <button class="filter active" data-filter="dataLayer">DataLayer</button><button class="filter" data-filter="gtm">GTM</button><button class="filter" data-filter="network">Network</button><span class="filter-break"></span><button class="filter" data-filter="setup">Setup</button><button class="filter" data-filter="cookies">Cookies</button><button class="filter" data-filter="storage">Storage</button>
           </div>
         </div>
         <div id="eventsList" class="events-list" role="listbox" aria-label="Captured events"></div>

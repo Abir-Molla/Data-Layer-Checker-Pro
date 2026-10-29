@@ -124,6 +124,18 @@ try {
   await sleep(800);
   assert.strictEqual(await evaluate(extSession, `chrome.cookies.get({url: "${BASE}/", name: "_fbp"}).then((c) => c === null)`), true, "Delete cookie should remove it");
 
+  // Setup lists consent mode and marketing params; the checklist grades a GA4 purchase push
+  await evaluate(extSession, `document.querySelector('.filter[data-filter="setup"]').click()`);
+  await sleep(900);
+  const setupNames = await evaluate(extSession, `[...document.querySelectorAll(".event-row .event-name")].map((n) => n.textContent).join(",")`);
+  assert(/Consent Mode/.test(setupNames) && /Marketing parameters/.test(setupNames), "Setup should list consent mode and marketing parameters: " + setupNames);
+  await evaluate(extSession, `document.querySelector('.filter[data-filter="dataLayer"]').click()`);
+  await sleep(500);
+  await evaluate(extSession, `[...document.querySelectorAll(".event-row")].find((r) => r.textContent.includes("purchase")).click()`);
+  await sleep(300);
+  const checklist = await evaluate(extSession, `[...document.querySelectorAll(".kv-section")].filter((s) => /CHECKLIST/.test(s.textContent)).map((s) => s.textContent.replace(/\\s+/g, " ")).join("")`);
+  assert(/transaction_id✓ present/.test(checklist) && /coupon– not set/.test(checklist), "checklist should grade the purchase: " + checklist);
+
   // Storage viewer lists localStorage keys (with parsed JSON) and Delete removes one
   await evaluate(pageSession, `localStorage.setItem("cart_state", JSON.stringify({count: 2, ok: true}))`);
   await evaluate(extSession, `document.querySelector('.filter[data-filter="storage"]').click()`);
