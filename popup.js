@@ -251,6 +251,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   const isDataLayerPush = (event) => event.sourceType === "dataLayer" || event.channel === "dataLayer";
   const GA4_ECOMMERCE = new Set(["view_item", "view_item_list", "select_item", "add_to_cart", "remove_from_cart", "view_cart", "begin_checkout", "add_shipping_info", "add_payment_info", "purchase", "refund", "add_to_wishlist", "view_promotion", "select_promotion"]);
   const NO_VALUE_EVENTS = new Set(["view_item_list", "select_item", "view_promotion", "select_promotion"]);
+  // Parameter checklist: required / recommended GA4 ecommerce parameters against what the push carries
+  const GA4_PARAMS = (() => {
+    const base = ["currency", "value", "items"];
+    return {
+      view_item_list: {req: ["items"], rec: ["item_list_id", "item_list_name"]},
+      select_item: {req: ["items"], rec: ["item_list_id", "item_list_name"]},
+      view_item: {req: base, rec: []},
+      add_to_cart: {req: base, rec: []},
+      remove_from_cart: {req: base, rec: []},
+      view_cart: {req: base, rec: []},
+      begin_checkout: {req: base, rec: ["coupon"]},
+      add_shipping_info: {req: base, rec: ["coupon", "shipping_tier"]},
+      add_payment_info: {req: base, rec: ["coupon", "payment_type"]},
+      purchase: {req: ["transaction_id", ...base], rec: ["coupon", "shipping", "tax"]},
+      refund: {req: ["transaction_id", "currency", "value"], rec: ["items"]}
+    };
+  })();
 
   // GA4 ecommerce checks on dataLayer pushes: the fields GA4 and the ad platforms need
   function validateEvent(event) {
@@ -1322,23 +1339,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     renderEvents();
   }
-  // Parameter checklist: required / recommended GA4 ecommerce parameters against what the push carries
-  const GA4_PARAMS = (() => {
-    const base = ["currency", "value", "items"];
-    return {
-      view_item_list: {req: ["items"], rec: ["item_list_id", "item_list_name"]},
-      select_item: {req: ["items"], rec: ["item_list_id", "item_list_name"]},
-      view_item: {req: base, rec: []},
-      add_to_cart: {req: base, rec: []},
-      remove_from_cart: {req: base, rec: []},
-      view_cart: {req: base, rec: []},
-      begin_checkout: {req: base, rec: ["coupon"]},
-      add_shipping_info: {req: base, rec: ["coupon", "shipping_tier"]},
-      add_payment_info: {req: base, rec: ["coupon", "payment_type"]},
-      purchase: {req: ["transaction_id", ...base], rec: ["coupon", "shipping", "tax"]},
-      refund: {req: ["transaction_id", "currency", "value"], rec: ["items"]}
-    };
-  })();
   function paramChecklist(event) {
     const payload = event.payload;
     const spec = isDataLayerPush(event) && payload && GA4_PARAMS[payload.event];

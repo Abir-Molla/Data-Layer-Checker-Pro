@@ -112,6 +112,9 @@ try {
   await sleep(1500);
   const draftFields = await evaluate(extSession, `document.getElementById("gtmWebsite").value + "|" + document.getElementById("gtmCodeInput").value`);
   assert.strictEqual(draftFields, "https://draft.example/|GTM-DRAFT1 pending", "draft fields should survive a popup reopen");
+  // Opening the popup when events already exist must render their details (guards against init-order errors)
+  const detailsAfterReopen = await evaluate(extSession, `document.querySelectorAll(".event-row").length + "|" + document.querySelectorAll(".kv-section").length`);
+  assert(/^[1-9]\d*\|[1-9]\d*$/.test(detailsAfterReopen), "popup should list events and render details on reopen: " + detailsAfterReopen);
 
   // Cookie Scanner lists the page's cookies with a platform guess, and Delete removes one
   await evaluate(extSession, `chrome.cookies.set({url: "${BASE}/", name: "_fbp", value: "fb.1.123.456", expirationDate: Date.now() / 1000 + 86400 * 90})`);
