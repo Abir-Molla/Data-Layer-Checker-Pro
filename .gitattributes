@@ -4,3 +4,7 @@ assets export-ignore
 README.md export-ignore
 logo/logo-icon-256.png export-ignore
 .gitignore export-ignore
+docs export-ignore
+tools export-ignore
+store export-ignore
+CLAUDE.md export-ignore
