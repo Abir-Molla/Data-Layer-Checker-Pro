@@ -123,7 +123,7 @@
           <div class="setting-line">
             <div>
               <b>GTM Preview tools</b>
-              <small>Tag Assistant: status bars, tag filter, issue labels.</small>
+              <small>Tag Assistant: status bars, tag and variable filter, issue labels.</small>
             </div>
             <label class="switch">
               <input type="checkbox" id="tagHighlightToggle">
@@ -134,7 +134,7 @@
           <div class="setting-line">
             <div>
               <b>GTM workspace tools</b>
-              <small>Type filter, folded built-ins, variable pencil, ID copy.</small>
+              <small>Type filter, folded built-ins, variable pencil, tag IDs, ID copy.</small>
             </div>
             <label class="switch">
               <input type="checkbox" id="workspaceFilterToggle">
@@ -168,6 +168,17 @@
               <button id="injectButton" class="primary-button">Save &amp; Inject</button>
               <button id="removeGtmButton" class="primary-button remove-mode" hidden>Remove</button>
             </div>
+          </div>
+
+          <div class="setting-line">
+            <div>
+              <b>Hide quality warning</b>
+              <small>Off by default. Hides GTM's container quality notice.</small>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="qualityToggle">
+              <span></span>
+            </label>
           </div>
         </div>
       </div>

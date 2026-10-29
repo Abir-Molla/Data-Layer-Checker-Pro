@@ -7,11 +7,10 @@
 **Debug GTM with one light extension.**
 DataLayer, GTM, cookies, storage and Tag Assistant tools, in a single Chrome extension.
 
-![Version](https://img.shields.io/badge/version-1.0.47-34d3c4?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.48-34d3c4?style=flat-square)
 ![Manifest](https://img.shields.io/badge/Chrome-Manifest%20V3-2a6f7a?style=flat-square)
 ![Size](https://img.shields.io/badge/size-~240%20KB-0b2630?style=flat-square)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-0b2630?style=flat-square)
-![License](https://img.shields.io/badge/license-free%20to%20use%2C%20no%20modification-c0392b?style=flat-square)
 
 <img src="assets/banner.png" alt="DataLayer Checker Pro: one extension instead of several" width="760">
 
@@ -99,15 +98,7 @@ Use it only on websites you own or are allowed to test.
 - Tag colours and the issue label use Tag Assistant's current page structure. If Google changes it, they may need an update.
 - Platform names for cookies and storage keys come from their names. A key the extension does not know is shown under **Other** or **Unknown platform**.
 
-## License
-
-**Free to use, not open source.**
-
-You may install and use DataLayer Checker Pro for any lawful purpose, personal or commercial, at no cost, and you may read the code.
-
-You may **not** modify it, fork it into a changed copy, redistribute or re-upload it, or use it as a base for another product. You may **not** use AI tools (ChatGPT, Claude, Copilot, Gemini, Cursor or any other) to modify, rewrite, re-implement or create a derivative of it, and you may not use it as AI training data.
-
-Read the full terms in [LICENSE](LICENSE). To ask for permission, contact the author at [abirmolla.com](https://abirmolla.com).
+## Credits
 
 Fonts: Geist and Geist Mono by Vercel, under the SIL Open Font License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

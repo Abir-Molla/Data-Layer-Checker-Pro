@@ -21,7 +21,16 @@
   let query = "";
   const typeOfCard = (card) => (card.querySelector(".wd-nominated-tag-type")?.textContent || "").split(/\s+-\s+/)[0].replace(/\s+/g, " ").trim() || "Other";
 
+  function filterVariables() {
+    for (const row of document.querySelectorAll(".gtm-debug-variable-table-row")) {
+      const name = (row.querySelector(".gtm-debug-chip")?.textContent || "").toLowerCase();
+      const hide = Boolean(query) && !name.includes(query);
+      if (hide !== row.hasAttribute("data-dlpro-hidden")) row.toggleAttribute("data-dlpro-hidden", hide);
+    }
+  }
+
   function filterTags() {
+    filterVariables();
     for (const card of document.querySelectorAll(CARD)) {
       if (card.closest(".tags-tab__settings-tags")) continue;
       const hide = hiddenTypes.has(typeOfCard(card)) || (query && !nameOf(card).toLowerCase().includes(query));
@@ -77,7 +86,7 @@
       root.className = "dlpro-filter";
       root.innerHTML = `<button type="button" class="dlpro-filter__button" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg><span>Filter tags</span></button>
         <div class="dlpro-filter__panel" hidden>
-          <label class="dlpro-filter__label">Search tags<input type="search" class="dlpro-filter__search" placeholder="Search tags…"></label>
+          <label class="dlpro-filter__label">Search tags and variables<input type="search" class="dlpro-filter__search" placeholder="Search by name…"></label>
           <div class="dlpro-filter__label">Filter by type</div>
           <div class="dlpro-filter__list"></div>
           <div class="dlpro-filter__actions"><button type="button" data-act="all">Select all</button><button type="button" data-act="none">Clear all</button></div>
