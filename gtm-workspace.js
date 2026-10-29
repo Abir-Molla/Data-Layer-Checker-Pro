@@ -2,7 +2,7 @@
 (() => {
   const STYLE_ID = "dlpro-workspace-style";
   const CSS = `[data-dlpro-hidden]{display:none!important}
-.dlpro-type-filter{box-sizing:border-box;height:44px;margin-right:10px;padding:0 32px 0 14px;border:1px solid #dadce0;border-radius:4px;font:14px Roboto,Arial,sans-serif;color:#3c4043;background-color:#fff;cursor:pointer;field-sizing:content;min-width:130px;max-width:min(340px,42vw);text-overflow:ellipsis;outline:none;flex:0 1 auto}
+.dlpro-type-filter{box-sizing:border-box;height:44px;margin-right:10px;padding:0 34px 0 14px;border:1px solid #dadce0;border-radius:4px;font:14px Roboto,Arial,sans-serif;color:#3c4043;background-color:#fff;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%235f6368' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;cursor:pointer;field-sizing:content;min-width:130px;max-width:min(340px,42vw);text-overflow:ellipsis;outline:none;flex:0 1 auto}
 .dlpro-type-filter:focus,.dlpro-type-filter:focus-visible{outline:none;box-shadow:none}
 .dlpro-type-filter.active{border-color:#1a73e8;color:#1a73e8}
 @media (max-width:760px){.dlpro-type-filter{height:38px;min-width:96px;max-width:46vw;padding-left:10px;font-size:13px}}
