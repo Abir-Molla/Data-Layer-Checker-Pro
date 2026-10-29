@@ -96,7 +96,7 @@ try {
   // Listed in the extension as a Shopify event
   const stored = await evaluate(extSession, `chrome.storage.local.get("dlpro_events_${tabId}").then((r) => (r["dlpro_events_${tabId}"] || []).map((e) => e.sourceType + ":" + e.eventName))`);
   console.log("listed events:", stored.join(", "));
-  assert(stored.includes("shopify:purchase"));
+  assert(stored.includes("dataLayer:purchase"));
 
   // Removing the snippet restores the site's CSP
   await evaluate(extSession, `chrome.runtime.sendMessage({type: "DLPRO_REMOVE_GTM", tabId: ${tabId}, tabDomain: "localhost", domain: "localhost"})`);

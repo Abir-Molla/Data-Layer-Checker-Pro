@@ -74,17 +74,6 @@
         <div class="settings-col settings-left-col">
           <div class="setting-line">
             <div>
-              <b>Shopify Customer Events</b>
-              <small>Capture Shopify analytics events where available</small>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="shopifyToggle">
-              <span></span>
-            </label>
-          </div>
-
-          <div class="setting-line">
-            <div>
               <b>Shopify Sandbox dataLayer → GTM</b>
               <small>Push dataLayer events from the Shopify pixel sandbox into the page's dataLayer. Most useful with the GTM Preview Loader.</small>
             </div>
@@ -145,10 +134,6 @@
         </div>
       </div>
 
-      <div class="settings-footer">
-        <span>Powered by</span>
-        <a id="authorLink" href="https://abirmolla.com" target="_blank" rel="noopener noreferrer" class="author-link">Abir Molla</a>
-      </div>
     </section>
     <div class="statusbar">
       <button id="gtmBadge" class="gtm-badge" title="Click to copy GTM ID" aria-label="Click to copy GTM ID">
@@ -173,7 +158,7 @@
         <div class="list-tools">
           <div class="search-box"><svg viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13 13 4 4"/></svg><input id="searchInput" placeholder="Search events or data" aria-label="Search events or data"></div>
           <div class="filters" role="tablist" aria-label="Event type filter">
-            <button class="filter active" data-filter="all">All</button><button class="filter" data-filter="dataLayer">DataLayer</button><button class="filter" data-filter="gtm">GTM</button><button class="filter" data-filter="shopify">Shopify</button><button class="filter" data-filter="network">Network</button>
+            <button class="filter active" data-filter="all">All</button><button class="filter" data-filter="dataLayer">DataLayer</button><button class="filter" data-filter="gtm">GTM</button><button class="filter" data-filter="network">Network</button>
           </div>
         </div>
         <div id="eventsList" class="events-list" role="listbox" aria-label="Captured events"></div>
@@ -187,9 +172,14 @@
           </div>
         </div>
         <div class="tree-tools"><span id="detailMeta">Event parameters</span><div><button id="expandAll" class="mini-button">Expand all</button><button id="collapseAll" class="mini-button">Collapse all</button></div></div>
-        <div id="jsonTree" class="json-tree"><div class="empty-state"><div class="empty-symbol">{ }</div><b>No events captured yet</b><span>Interact with the page to see dataLayer and Shopify events here.</span></div></div>
+        <div id="jsonTree" class="json-tree"><div class="empty-state"><div class="empty-symbol">{ }</div><b>No events captured yet</b><span>Interact with the page to see dataLayer and GTM events here.</span></div></div>
       </section>
     </main>
+
+    <div class="settings-footer">
+      <span>Powered by</span>
+      <a id="authorLink" href="https://abirmolla.com" target="_blank" rel="noopener noreferrer" class="author-link">Abir Molla</a>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
   <script src="popup.js"></script>

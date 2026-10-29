@@ -1,9 +1,11 @@
+@font-face{font-family:"Geist";src:url("fonts/Geist.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono.woff2") format("woff2");font-weight:100 900;font-display:swap}
 /* =========================================================================
    DataLayer Checker Pro - Theme Variables (Light & Dark Mode)
    Neutral Chrome / DevTools greys with one blue accent; JSON colours follow DevTools.
    ========================================================================= */
 :root {
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   box-sizing: border-box;
 
@@ -67,22 +69,22 @@
 }
 
 .dark, :root.dark, body.dark {
-  --bg-app: #1f1f1f;
-  --bg-topbar: #1f1f1f;
-  --bg-settings: #1f1f1f;
-  --bg-statusbar: #282828;
-  --bg-sidebar: #282828;
-  --bg-tools: #282828;
-  --bg-details: #1f1f1f;
-  --bg-input: #1f1f1f;
-  --bg-hover: #333537;
+  --bg-app: #212121;
+  --bg-topbar: #212121;
+  --bg-settings: #212121;
+  --bg-statusbar: #171717;
+  --bg-sidebar: #171717;
+  --bg-tools: #171717;
+  --bg-details: #212121;
+  --bg-input: #212121;
+  --bg-hover: #2f2f2f;
   --bg-active: rgba(168, 199, 250, 0.14);
-  --border-line: #3c4043;
-  --border-input: #5f6368;
-  --text-main: #e3e3e3;
-  --text-title: #e3e3e3;
-  --text-muted: #9aa0a6;
-  --text-dim: #80868b;
+  --border-line: #383838;
+  --border-input: #4a4a4a;
+  --text-main: #ececec;
+  --text-title: #ececec;
+  --text-muted: #b4b4b4;
+  --text-dim: #8e8e8e;
   --blue: #a8c7fa;
   --blue-dark: #7cacf8;
   --on-blue: #062e6f;
@@ -92,35 +94,35 @@
   --danger: #f2b8b5;
   --icon-btn-bg: transparent;
   --icon-btn-border: transparent;
-  --icon-btn-color: #c4c7c5;
-  --icon-btn-hover-bg: #333537;
+  --icon-btn-color: #c5c5c5;
+  --icon-btn-hover-bg: #2f2f2f;
   --icon-btn-hover-border: transparent;
-  --icon-btn-hover-color: #e3e3e3;
+  --icon-btn-hover-color: #ececec;
   --action-btn-bg: transparent;
-  --action-btn-border: #5f6368;
-  --action-btn-color: #e3e3e3;
-  --action-btn-hover-bg: #333537;
+  --action-btn-border: #4a4a4a;
+  --action-btn-color: #ececec;
+  --action-btn-hover-bg: #2f2f2f;
   --action-btn-hover-border: #a8c7fa;
   --filter-bg: transparent;
-  --filter-border: #5f6368;
-  --filter-color: #c4c7c5;
+  --filter-border: #4a4a4a;
+  --filter-color: #c5c5c5;
   --json-key: #c58af9;
   --json-key-important: #d7aefb;
   --json-string: #f29766;
   --json-number: #9980ff;
   --json-boolean: #8ab4f8;
-  --json-null: #9aa0a6;
-  --json-bracket: #9aa0a6;
-  --json-arrow: #9aa0a6;
+  --json-null: #b4b4b4;
+  --json-bracket: #b4b4b4;
+  --json-arrow: #b4b4b4;
   --highlight-bg: rgba(168, 199, 250, 0.08);
   --highlight-border: #a8c7fa;
   --highlight-outer-border: rgba(168, 199, 250, 0.22);
-  --toast-bg: #e3e3e3;
-  --toast-color: #1f1f1f;
+  --toast-bg: #ececec;
+  --toast-color: #212121;
   --toast-border: transparent;
-  --tag-bg: #333537;
-  --tag-color: #9aa0a6;
-  --switch-off: #5f6368;
+  --tag-bg: #2f2f2f;
+  --tag-color: #b4b4b4;
+  --switch-off: #4a4a4a;
   --warn: #fdd663;
   --warn-bg: rgba(253, 214, 99, 0.08);
   --warn-border: rgba(253, 214, 99, 0.3);
@@ -128,22 +130,22 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --bg-app: #1f1f1f;
-    --bg-topbar: #1f1f1f;
-    --bg-settings: #1f1f1f;
-    --bg-statusbar: #282828;
-    --bg-sidebar: #282828;
-    --bg-tools: #282828;
-    --bg-details: #1f1f1f;
-    --bg-input: #1f1f1f;
-    --bg-hover: #333537;
+    --bg-app: #212121;
+    --bg-topbar: #212121;
+    --bg-settings: #212121;
+    --bg-statusbar: #171717;
+    --bg-sidebar: #171717;
+    --bg-tools: #171717;
+    --bg-details: #212121;
+    --bg-input: #212121;
+    --bg-hover: #2f2f2f;
     --bg-active: rgba(168, 199, 250, 0.14);
-    --border-line: #3c4043;
-    --border-input: #5f6368;
-    --text-main: #e3e3e3;
-    --text-title: #e3e3e3;
-    --text-muted: #9aa0a6;
-    --text-dim: #80868b;
+    --border-line: #383838;
+    --border-input: #4a4a4a;
+    --text-main: #ececec;
+    --text-title: #ececec;
+    --text-muted: #b4b4b4;
+    --text-dim: #8e8e8e;
     --blue: #a8c7fa;
     --blue-dark: #7cacf8;
     --on-blue: #062e6f;
@@ -153,35 +155,35 @@
     --danger: #f2b8b5;
     --icon-btn-bg: transparent;
     --icon-btn-border: transparent;
-    --icon-btn-color: #c4c7c5;
-    --icon-btn-hover-bg: #333537;
+    --icon-btn-color: #c5c5c5;
+    --icon-btn-hover-bg: #2f2f2f;
     --icon-btn-hover-border: transparent;
-    --icon-btn-hover-color: #e3e3e3;
+    --icon-btn-hover-color: #ececec;
     --action-btn-bg: transparent;
-    --action-btn-border: #5f6368;
-    --action-btn-color: #e3e3e3;
-    --action-btn-hover-bg: #333537;
+    --action-btn-border: #4a4a4a;
+    --action-btn-color: #ececec;
+    --action-btn-hover-bg: #2f2f2f;
     --action-btn-hover-border: #a8c7fa;
     --filter-bg: transparent;
-    --filter-border: #5f6368;
-    --filter-color: #c4c7c5;
+    --filter-border: #4a4a4a;
+    --filter-color: #c5c5c5;
     --json-key: #c58af9;
     --json-key-important: #d7aefb;
     --json-string: #f29766;
     --json-number: #9980ff;
     --json-boolean: #8ab4f8;
-    --json-null: #9aa0a6;
-    --json-bracket: #9aa0a6;
-    --json-arrow: #9aa0a6;
+    --json-null: #b4b4b4;
+    --json-bracket: #b4b4b4;
+    --json-arrow: #b4b4b4;
     --highlight-bg: rgba(168, 199, 250, 0.08);
     --highlight-border: #a8c7fa;
     --highlight-outer-border: rgba(168, 199, 250, 0.22);
-    --toast-bg: #e3e3e3;
-    --toast-color: #1f1f1f;
+    --toast-bg: #ececec;
+    --toast-color: #212121;
     --toast-border: transparent;
-    --tag-bg: #333537;
-    --tag-color: #9aa0a6;
-    --switch-off: #5f6368;
+    --tag-bg: #2f2f2f;
+    --tag-color: #b4b4b4;
+    --switch-off: #4a4a4a;
     --warn: #fdd663;
     --warn-bg: rgba(253, 214, 99, 0.08);
     --warn-border: rgba(253, 214, 99, 0.3);
@@ -601,7 +603,7 @@ html, body {
   outline: 0;
   font-size: 11px;
   color: var(--text-main);
-  font-family: ui-monospace, monospace;
+  font-family: "Geist Mono", ui-monospace, monospace;
   box-sizing: border-box;
   transition: border-color 0.15s;
 }
@@ -649,7 +651,7 @@ html, body {
 
 .gtm-row input {
   flex: 1;
-  font-family: ui-monospace, monospace;
+  font-family: "Geist Mono", ui-monospace, monospace;
 }
 
 .gtm-row input:focus,
@@ -728,9 +730,10 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding-top: 10px;
-  margin-top: 12px;
+  flex: none;
+  padding: 8px 0;
   border-top: 1px solid var(--border-line);
+  background: var(--bg-statusbar);
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -1038,6 +1041,7 @@ html, body {
    ========================================================================= */
 .details {
   flex: 1;
+  min-height: 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1165,7 +1169,7 @@ html, body {
   flex: 1;
   overflow: auto;
   padding: 11px 12px 20px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   line-height: 1.55;
   color: var(--text-main);
@@ -1316,7 +1320,7 @@ html, body {
 }
 
 .empty-symbol {
-  font-family: ui-monospace, monospace;
+  font-family: "Geist Mono", ui-monospace, monospace;
   color: var(--text-dim);
   font-size: 23px;
   letter-spacing: 2px;
@@ -1491,7 +1495,7 @@ html, body {
   border-radius: 6px;
   background: var(--warn-bg);
   color: var(--text-main);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 12px;
   line-height: 1.5;
 }

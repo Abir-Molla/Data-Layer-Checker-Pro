@@ -226,13 +226,12 @@ chrome.runtime.onInstalled.addListener(async () => {
   const {settings} = await chrome.storage.local.get("settings");
   await chrome.storage.local.set({settings: {
       ...(settings || {}),
-      // Shopify capture is opt-in: forwarding it into GTM preview doubles events on sites
-      // that already track Shopify. Older versions defaulted it ON, so reset once on upgrade.
-      shopifyEnabled: settings?.shopifyDefaultOff === true ? settings.shopifyEnabled === true : false,
+      // Raw Shopify analytics capture is gone; kept false so old stored values stay inert
+      shopifyEnabled: false,
       shopifyDefaultOff: true,
-      // Sandbox → page dataLayer is its own opt-in toggle now; keep it on only where it was effectively on before
-      shopifyGtmPreview: settings?.sandboxForwardOptIn === true ? settings.shopifyGtmPreview === true : settings?.shopifyEnabled === true && settings?.shopifyGtmPreview !== false,
-      sandboxForwardOptIn: true,
+      // Sandbox dataLayer → page GTM is on by default; a user choice made after this version is kept
+      shopifyGtmPreview: settings?.sandboxDefaultOn === true ? settings.shopifyGtmPreview !== false : true,
+      sandboxDefaultOn: true,
       lastGtmId: settings?.lastGtmId || "",
       highlightKeys: settings?.highlightKeys || ["items", "ecommerce", "user_data", "cart_state"]
     }});
@@ -266,10 +265,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const key = eventKey(tabId);
       const stored = await chrome.storage.local.get(["settings", "extension_enabled", key, navKey(tabId)]);
       if (stored.extension_enabled === false) return;
-      const settings = stored.settings || {shopifyEnabled: false, shopifyGtmPreview: true};
+      const settings = stored.settings || {shopifyGtmPreview: true};
       // Sandbox dataLayer pushes forward to the page's GTM when that toggle is on, and are listed too
-      const forwardToPage = message.event?.sourceType === "shopify" && message.event.channel === "dataLayer" && sender.frameId > 0 && settings.shopifyGtmPreview === true;
-      if (message.event?.sourceType === "shopify" && settings.shopifyEnabled !== true && !forwardToPage) return;
+      const forwardToPage = message.event?.sourceType === "shopify" && message.event.channel === "dataLayer" && sender.frameId > 0 && settings.shopifyGtmPreview !== false;
+      // Raw Shopify analytics events are not captured; only the sandbox's dataLayer pushes, listed as DataLayer
+      if (message.event?.sourceType === "shopify") {
+        if (!forwardToPage) return;
+        message.event.sourceType = "dataLayer";
+      }
       message.event.page = stored[navKey(tabId)] || null;
 
       const events = Array.isArray(stored[key]) ? stored[key] : [];

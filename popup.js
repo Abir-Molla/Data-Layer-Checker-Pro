@@ -219,7 +219,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     return state.events.filter((event) => {
       if (state.filter === "dataLayer" && (event.sourceType !== "dataLayer" || isGtm(event))) return false;
       if (state.filter === "gtm" && !isGtm(event)) return false;
-      if (state.filter === "shopify" && event.sourceType !== "shopify") return false;
       if (state.filter === "network" && event.sourceType !== "network") return false;
       if (!query) return true;
       const rawName = event.eventName || event.name || event.event || "";
@@ -230,7 +229,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 
   const sourceLabel = (event) => event.sourceType === "network" ? (event.payload?.platform || "Network")
-    : event.sourceType === "shopify" ? "Shopify" : isGtm(event) ? "GTM" : "DataLayer";
+    : isGtm(event) ? "GTM" : "DataLayer";
 
   // Seconds since this event's page load (or the first event of that page when the load time is unknown)
   function relativeTime(event) {
@@ -792,7 +791,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SETTING_TOGGLES = [
     ["#persistToggle", "persistEvents", false, "Events now kept across pages", "Events clear on each page load"],
     ["#networkToggle", "networkEnabled", true, "Network hits captured", "Network hits not captured"],
-    ["#sandboxToggle", "shopifyGtmPreview", false, "Sandbox dataLayer now pushed to the page's GTM", "Sandbox dataLayer no longer pushed"]
+    ["#sandboxToggle", "shopifyGtmPreview", true, "Sandbox dataLayer now pushed to the page's GTM", "Sandbox dataLayer no longer pushed"]
   ];
   function syncSettingToggles() {
     for (const [selector, setting, fallback] of SETTING_TOGGLES) {
@@ -821,8 +820,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const gtmText = $("#gtmText");
     if (gtmText) gtmText.textContent = state.gtmId || "GTM not detected";
 
-    const shopifyToggle = $("#shopifyToggle");
-    if (shopifyToggle) shopifyToggle.checked = state.settings.shopifyEnabled === true;
     syncSettingToggles();
 
     // Website is filled only when this site already has saved GTM code (no auto-detect)
@@ -1029,15 +1026,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       } catch (_) {
         toast("Could not copy GTM ID");
       }
-    });
-  }
-
-  const shopifyToggle = $("#shopifyToggle");
-  if (shopifyToggle) {
-    shopifyToggle.addEventListener("change", async (event) => {
-      const response = await send({type: "DLPRO_SETTINGS", settings: {shopifyEnabled: event.target.checked}});
-      if (response?.settings) state.settings = response.settings;
-      toast(event.target.checked ? "Shopify capture enabled" : "Shopify capture disabled");
     });
   }
 
@@ -1307,8 +1295,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (changes.settings) {
       state.settings = changes.settings.newValue || state.settings;
-      const shopifyToggle = $("#shopifyToggle");
-      if (shopifyToggle) shopifyToggle.checked = state.settings.shopifyEnabled === true;
       syncSettingToggles();
       const highlightInput = $("#highlightInput");
       if (highlightInput) highlightInput.value = (state.settings.highlightKeys || []).join(", ");
