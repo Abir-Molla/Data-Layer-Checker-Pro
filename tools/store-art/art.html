@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Store art</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,"SF Pro Display","Inter","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.scene{display:none;position:relative;overflow:hidden}
+.scene.on{display:block}
+.dark{background:radial-gradient(900px 500px at 85% -10%,#0f4a52 0%,transparent 60%),radial-gradient(700px 500px at -5% 110%,#0b3a44 0%,transparent 60%),#06151a;color:#e6f6f8}
+.light{background:radial-gradient(900px 500px at 90% -10%,#d3f3f1 0%,transparent 60%),radial-gradient(700px 500px at -5% 110%,#dbe9ff 0%,transparent 60%),#f6fafb;color:#0b2a30}
+h1{font-size:54px;line-height:1.05;font-weight:800;letter-spacing:-.025em}
+.sub{font-size:22px;opacity:.7;margin-top:12px}
+.dark .sub{color:#9bc3c9;opacity:1}
+.light .sub{color:#4a6a70;opacity:1}
+.accent{color:#2dd4bf}.light .accent{color:#0d9488}
+.head{position:absolute;left:0;right:0;top:44px;text-align:center}
+.pop{position:absolute;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(127,127,127,.28)}
+.light .pop{box-shadow:0 30px 70px rgba(15,60,70,.22),0 0 0 1px rgba(15,60,70,.12)}
+.pop iframe{width:780px;height:600px;border:0;display:block;transform-origin:0 0}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;font-size:15px;font-weight:600;background:#fff;border:1px solid #dadce0;color:#3c4043}
+.chip i{width:10px;height:10px;border-radius:50%}
+/* Google-style mock panels */
+.g{font-family:Roboto,Arial,sans-serif;color:#202124}
+.win{position:absolute;background:#f8f9fa;border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.12)}
+.light .win{box-shadow:0 30px 70px rgba(15,60,70,.22),0 0 0 1px rgba(15,60,70,.12)}
+.bar{height:44px;background:#fff;border-bottom:1px solid #e3e5e8;display:flex;align-items:center;gap:8px;padding:0 16px;font-size:14px;color:#5f6368}
+.dot{width:11px;height:11px;border-radius:50%;background:#dadce0}
+.tag{position:relative;background:#fff;border:1px solid #e3e5e8;border-radius:10px;padding:13px 16px 13px 22px;margin:0 16px 10px;display:flex;align-items:center;gap:12px;font-size:15px}
+.tag:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;border-radius:10px 0 0 10px;background:var(--c)}
+.tag b{font-weight:500}.tag small{color:#5f6368;font-size:13px;margin-left:auto}
+.tag .st{font-size:12px;font-weight:600;color:#fff;background:var(--c);border-radius:99px;padding:3px 10px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font-weight:500;color:#5f6368;text-align:left;padding:10px 16px;border-bottom:1px solid #e3e5e8;font-size:13px}
+.tbl td{padding:11px 16px;border-bottom:1px solid #eef0f2}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:#e8f0fe;color:#1a73e8}
+.call{position:absolute;display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:#0d9488;color:#fff;font-weight:700;font-size:17px;box-shadow:0 10px 30px rgba(13,148,136,.45)}
+.call:before{content:"";width:9px;height:9px;border-radius:50%;background:#fff}
+ul.pts{list-style:none;padding:0;font-size:22px;line-height:1.35}
+ul.pts li{display:flex;gap:14px;align-items:flex-start;margin-bottom:18px}
+ul.pts li:before{content:"";flex:none;margin-top:9px;width:12px;height:12px;border-radius:50%;background:#2dd4bf}
+.light ul.pts li:before{background:#0d9488}
+.name{font-weight:800;letter-spacing:-.02em}
+</style>
+
+<!-- 1. dark: table -->
+<section class="scene dark" id="s1" style="width:1280px;height:800px">
+  <div class="head"><h1>Every dataLayer push,<br><span class="accent">as a clean table</span></h1><p class="sub">GA4 checklist and duplicate purchase warnings, right in the popup</p></div>
+  <div class="pop" style="left:250px;top:250px;width:780px"><img src="img/dl-dark.png" style="width:100%;display:block"></div>
+</section>
+
+<!-- 2. light: tag assistant -->
+<section class="scene light" id="s2" style="width:1280px;height:800px">
+  <div class="head"><h1>Tag Assistant, <span class="accent">colour coded by platform</span></h1><p class="sub">Spot GA4, Google Ads, Meta and TikTok tags at a glance</p></div>
+  <div class="win g" style="left:230px;top:200px;width:820px;height:520px">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:14px">Tag Assistant &middot; example-store.com</span></div>
+    <div style="padding:16px 16px 6px;display:flex;gap:10px;align-items:center"><b style="font-size:17px;font-weight:500">Tags Fired</b><span style="margin-left:auto" class="chip">Filter tags</span></div>
+    <div class="tag" style="--c:#f97316"><b>GA4 - purchase</b><span class="pill">Google Analytics: GA4 Event</span><small>Fired</small></div>
+    <div class="tag" style="--c:#3b82f6"><b>Google Ads - Conversion</b><span class="pill">Google Ads Conversion Tracking</span><small>Fired</small></div>
+    <div class="tag" style="--c:#a855f7"><b>Meta - Purchase (CAPI)</b><span class="pill">Facebook Pixel</span><small>Fired</small></div>
+    <div class="tag" style="--c:#ec4899"><b>TikTok - CompletePayment</b><span class="pill">TikTok Pixel</span><small>Fired</small></div>
+    <div class="tag" style="--c:#14b8a6"><b>Google tag - Config</b><span class="pill">Google tag</span><small>Fired</small></div>
+    <div class="tag" style="--c:#1e8e3e"><b>Custom HTML - Hotjar</b><span class="pill">Custom HTML</span><small>Fired</small></div>
+    <div class="tag" style="--c:#d93025"><b>GA4 - view_item</b><span class="pill">Google Analytics: GA4 Event</span><span class="st">Failed</span></div>
+  </div>
+</section>
+
+<!-- 3. dark: gtm workspace -->
+<section class="scene dark" id="s3" style="width:1280px;height:800px">
+  <div class="head"><h1>Tidy GTM workspace,<br><span class="accent">one click away</span></h1><p class="sub">Type filter, folded built-in variables, copy container ID</p></div>
+  <div class="win g" style="left:200px;top:250px;width:880px;height:470px">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:14px">Tag Manager &middot; GTM-ABC1234</span><span style="margin-left:auto;font-weight:500;color:#1a73e8">GTM-ABC1234 &nbsp;&#10063;</span></div>
+    <div style="padding:14px 16px;display:flex;gap:10px;align-items:center"><b style="font-size:17px;font-weight:500">Tags</b><span style="margin-left:auto" class="chip" style="">Type: All &#9662;</span></div>
+    <table class="tbl"><tr><th>Name</th><th>Type</th><th>Firing triggers</th></tr>
+      <tr><td>GA4 - purchase</td><td>Google Analytics: GA4 Event</td><td>Purchase</td></tr>
+      <tr><td>GA4 - add_to_cart</td><td>Google Analytics: GA4 Event</td><td>Add to cart</td></tr>
+      <tr><td>Google Ads - Conversion</td><td>Google Ads Conversion Tracking</td><td>Purchase</td></tr>
+      <tr><td>Meta - Purchase</td><td>Facebook Pixel</td><td>Purchase</td></tr>
+    </table>
+    <div style="padding:16px;display:flex;align-items:center;gap:10px;font-size:15px;color:#5f6368"><b style="font-weight:500;color:#202124">Built-In Variables</b> 38 enabled <span style="color:#1a73e8;font-weight:500">Show</span></div>
+    <div style="padding:0 16px"><div class="g" style="display:flex;align-items:center;gap:10px;padding:12px 16px;background:#fff;border:1px solid #e3e5e8;border-radius:10px;font-size:15px">DLV - ecommerce.value <span style="margin-left:auto;color:#5f6368">&#9998;</span></div></div>
+  </div>
+  <div class="call" style="left:735px;top:308px">Type filter</div><div class="call" style="left:735px;top:256px;height:36px;padding:0 14px;font-size:15px">Copy container ID</div>
+  <div class="call" style="left:540px;top:553px">Built-ins folded</div>
+  <div class="call" style="left:790px;top:606px">Variable pencil</div>
+</section>
+
+<!-- 4. light: cookies + storage -->
+<section class="scene light" id="s4" style="width:1280px;height:800px">
+  <div class="head"><h1>Cookies and storage, <span class="accent">grouped by platform</span></h1><p class="sub">Google Analytics, Google Ads, Meta, Shopify and more</p></div>
+  <div class="pop" style="left:50px;top:250px;width:585px"><img src="img/ck-light.png" style="width:100%;display:block"></div>
+  <div class="pop" style="left:645px;top:250px;width:585px"><img src="img/st-dark.png" style="width:100%;display:block"></div>
+</section>
+
+<!-- 5. dark: side panel light + dark -->
+<section class="scene dark" id="s5" style="width:1280px;height:800px">
+  <div style="position:absolute;left:70px;top:150px;width:560px">
+    <h1>Light, dark,<br><span class="accent">popup or side panel</span></h1>
+    <p class="sub" style="margin-bottom:34px">Pick the layout that fits your screen</p>
+    <ul class="pts"><li>Keeps events when the page reloads</li><li>Highlights the parameters you care about</li><li>Private. Nothing leaves your browser</li></ul>
+  </div>
+  <div class="pop" style="left:690px;top:70px;width:260px"><img src="img/side-light.png" style="width:100%;display:block"></div>
+  <div class="pop" style="left:980px;top:150px;width:260px"><img src="img/side-dark.png" style="width:100%;display:block"></div>
+</section>
+
+<!-- small tile 440x280 -->
+<section class="scene dark" id="small" style="width:440px;height:280px">
+  <div style="position:absolute;inset:0;background:#f6fafb;clip-path:polygon(60% 0,100% 0,100% 100%,40% 100%)"></div>
+  <div style="position:absolute;inset:0;background:radial-gradient(240px 160px at 100% 0%,#d3f3f1 0%,transparent 70%)"></div>
+  <img src="../../store/icon-128.png" style="position:absolute;left:156px;top:34px;width:128px;height:128px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))">
+  <div style="position:absolute;left:0;right:0;top:182px;text-align:center;font-size:30px" class="name"><span style="color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.5)">DataLayer</span> <span style="color:#0d9488">Checker Pro</span></div>
+  <div style="position:absolute;left:0;right:0;top:228px;text-align:center;font-size:16px;font-weight:600;color:#cfe9ec"><span style="background:#06151a;padding:4px 10px;border-radius:8px">Debug GTM, light &amp; dark</span></div>
+</section>
+
+<!-- marquee 1400x560 -->
+<section class="scene dark" id="marquee" style="width:1400px;height:560px">
+  <img src="../../store/icon-128.png" style="position:absolute;left:70px;top:90px;width:96px;height:96px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))">
+  <div style="position:absolute;left:70px;top:208px;width:600px">
+    <h1 style="font-size:60px">DataLayer<br>Checker <span class="accent">Pro</span></h1>
+    <p class="sub" style="font-size:24px;margin-top:18px">Debug GTM, GA4 and the dataLayer<br>with one light extension.</p>
+  </div>
+  <div class="pop" style="left:700px;top:60px;width:468px;transform:rotate(-3deg)"><img src="img/dl-light.png" style="width:100%;display:block"></div>
+  <div class="pop" style="left:830px;top:230px;width:468px;transform:rotate(2deg)"><img src="img/ck-dark.png" style="width:100%;display:block"></div>
+</section>
+
+<script>
+const id=new URLSearchParams(location.search).get("s")||"s1";
+document.getElementById(id).classList.add("on");
+</script>

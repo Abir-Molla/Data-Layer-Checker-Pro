@@ -17,26 +17,42 @@ Files in this folder:
 
 ## Description
 
-Debug Google Tag Manager with one light extension.
+The store shows plain text only (no markdown), so paste this block as it is.
 
-DataLayer Checker Pro shows what your page and your tags are really doing, in a clean table you can read at a glance. It is about 240 KB, has no dependencies and sends nothing anywhere.
+```
+DEBUG GTM WITHOUT OPENING THE CONSOLE
 
-**What you get**
-- DataLayer: every push as a table or JSON, grouped by page. GA4 ecommerce events get a checklist of required and recommended parameters, and duplicate purchases are flagged.
-- GTM: the gtm.* events in their own list.
-- Setup: the pixel IDs on the page (GTM, GA4, Google Ads, Meta, TikTok and more), Google Consent Mode state, and UTM or click IDs from the URL.
-- Cookies: every cookie grouped by platform (Google Analytics, Google Ads, Meta, Shopify and others) with value, purpose, expiry and a delete button.
-- Storage: localStorage and sessionStorage grouped by the tool that wrote them.
-- Network (off by default): the GA4, Meta and Google Ads requests a page really sends.
-- GTM Preview Loader: load your own GTM container on a site you are testing, even on pages that block scripts, such as Shopify checkout.
-- Tag Assistant tools: a colour bar on tag cards (by platform, with red for failed tags), a header filter (search tags and variables, filter by tag type) and a label on hits Google flags with issues.
-- GTM workspace tools: a type dropdown on Tags, Triggers and Variables, Built-In Variables folded away, a pencil to edit a variable from a tag, an optional switch to hide the container quality notice, and a copy button for the container ID.
-- Side panel, dark and light themes.
+Open the console, type dataLayer, scroll through nested objects, and still wonder whether the purchase fired once or twice. DataLayer Checker Pro puts every push on the page in a table you can actually read.
 
-**Privacy**
-No account, no server, no analytics. Everything stays in your browser. Details in the privacy policy.
+WHAT YOU GET
 
-Use it on websites you own or are allowed to test. Not affiliated with Google, Meta or Shopify.
+• DataLayer events as a table or JSON, grouped by page. GA4 ecommerce events come with a checklist of required and recommended parameters, and a purchase that fires twice gets flagged.
+• GTM events (the gtm.* ones) in their own list, so they stop cluttering the rest.
+• Shopify Customer Events from the pixel sandbox, forwarded into the page's dataLayer so GTM Preview can see them.
+• Setup: the pixel IDs on the page (GTM, GA4, Google Ads, Meta, TikTok and more), Google Consent Mode state, and the UTM and click IDs in the URL.
+• Cookies grouped by platform, with value, purpose, expiry and a delete button.
+• localStorage and sessionStorage, grouped by the tool that wrote each key.
+• Network requests, off by default: the GA4, Meta and Google Ads hits the page really sends.
+
+HIGHLIGHT WHAT MATTERS
+
+Type the parameter names you care about (items, ecommerce, user_data and so on) and they stand out wherever they appear.
+
+IN TAG ASSISTANT AND THE GTM WORKSPACE
+
+• Tag Assistant: every tag card gets a colour bar by platform (GA4 orange, Google Ads blue, Meta purple, TikTok pink). Failed tags are red. You can search tags and variables, filter by tag type, and see a label on hits Google flags with issues.
+• GTM workspace: a type dropdown on Tags, Triggers and Variables, Built-In Variables tucked away until you need them, a pencil to edit a variable straight from a tag, and a button that copies the container ID.
+
+PREVIEW A CONTAINER ON ANY SITE
+
+Paste a GTM container, pick the site, inject. It works on pages that block scripts, like Shopify checkout. To do that, it removes that site's Content-Security-Policy header in your browser until you press Remove. Only use it on sites you own or are allowed to test.
+
+PRIVATE AND LIGHT
+
+No account, no server, no analytics. Everything stays in your browser. It is a small extension with no dependencies, works as a popup or a side panel, and has light and dark themes.
+
+Made by Abir Molla (abirmolla.com). Not affiliated with Google, Meta or Shopify.
+```
 
 ## Single purpose (store field)
 
