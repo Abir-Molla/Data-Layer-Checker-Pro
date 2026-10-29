@@ -100,3 +100,4 @@
 .event-text{justify-content:center}
 .list-tools{padding:10px 12px 8px}
 @media (max-width:340px){.tile-count{display:none}}
+.kv-row:hover .copy-param,.kv-row .copy-param:focus-visible{opacity:1}
