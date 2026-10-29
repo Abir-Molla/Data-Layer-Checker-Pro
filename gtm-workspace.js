@@ -2,9 +2,19 @@
 (() => {
   const STYLE_ID = "dlpro-workspace-style";
   const CSS = `[data-dlpro-hidden]{display:none!important}
-.dlpro-type-filter{box-sizing:border-box;height:40px;margin-right:10px;padding:0 34px 0 14px;border:1px solid rgba(255,255,255,.75);border-radius:10px;font:14px Roboto,Arial,sans-serif;color:#3c4043;background-color:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:0 1px 3px rgba(60,64,67,.22),inset 0 1px 0 rgba(255,255,255,.9);appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'8\' viewBox=\'0 0 12 8\'%3E%3Cpath d=\'M1 1.5 6 6.5 11 1.5\' fill=\'none\' stroke=\'%235f6368\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;cursor:pointer;field-sizing:content;min-width:130px;max-width:min(340px,42vw);text-overflow:ellipsis;outline:none;flex:0 1 auto}
+.dlpro-type-filter{box-sizing:border-box;height:40px;margin-right:10px;padding:0 34px 0 14px;border:1px solid #dadce0;border-radius:8px;font:14px Roboto,Arial,sans-serif;color:#3c4043;background-color:#fff;display:flex;align-items:center;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'8\' viewBox=\'0 0 12 8\'%3E%3Cpath d=\'M1 1.5 6 6.5 11 1.5\' fill=\'none\' stroke=\'%235f6368\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;cursor:pointer;field-sizing:content;min-width:130px;max-width:min(340px,42vw);text-overflow:ellipsis;outline:none;flex:0 1 auto}
 .dlpro-type-filter:focus,.dlpro-type-filter:focus-visible{outline:none}
-.dlpro-type-filter.active{border-color:rgba(26,115,232,.7);color:#1a73e8}
+/* The opened list gets the frosted glass look (browsers with customisable selects; others keep the native menu) */
+@supports (appearance: base-select){
+.dlpro-type-filter,.dlpro-type-filter::picker(select){appearance:base-select}
+.dlpro-type-filter::picker-icon{display:none}
+.dlpro-type-filter::picker(select){margin-top:6px;padding:6px;border:1px solid rgba(255,255,255,.75);border-radius:14px;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:0 10px 32px rgba(60,64,67,.28),inset 0 1px 0 rgba(255,255,255,.9)}
+.dlpro-type-filter option{padding:8px 12px;border-radius:9px;font:14px Roboto,Arial,sans-serif;color:#202124}
+.dlpro-type-filter option:hover{background:rgba(26,115,232,.14)}
+.dlpro-type-filter option:checked{background:rgba(26,115,232,.2);color:#1a73e8;font-weight:500}
+.dlpro-type-filter option::checkmark{display:none}
+}
+.dlpro-type-filter.active{border-color:#1a73e8;color:#1a73e8}
 @media (max-width:760px){.dlpro-type-filter{height:36px;min-width:96px;max-width:46vw;padding-left:10px;font-size:13px}}
 .card--table[data-dlpro-collapsed] .card-title-bar ~ *{display:none!important}
 .card--table[data-dlpro-collapsed] .card-actions{visibility:hidden}
