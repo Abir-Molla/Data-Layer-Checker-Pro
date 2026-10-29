@@ -32,6 +32,9 @@ function resetActionButtons() {
 
 document.addEventListener("DOMContentLoaded", async () => {
   const $ = (selector) => document.querySelector(selector);
+  // Same page runs as the toolbar popup and as the Chrome side panel
+  const isSidePanel = !chrome.extension?.getViews?.({type: "popup"}).includes(window);
+  document.documentElement.classList.toggle("side-panel", isSidePanel);
   const eventsList = $("#eventsList");
   const tree = $("#jsonTree");
   const state = {
@@ -673,9 +676,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const shopifyToggle = $("#shopifyToggle");
     if (shopifyToggle) shopifyToggle.checked = state.settings.shopifyEnabled === true;
 
-    // Pre-fill Website with this tab's domain (still editable to save for another site)
+    // Website is filled only when this site already has saved GTM code (no auto-detect)
     const gtmWebsite = $("#gtmWebsite");
-    if (gtmWebsite && !gtmWebsite.value) gtmWebsite.value = currentHost();
+    if (gtmWebsite && state.isInjected && !gtmWebsite.value) gtmWebsite.value = currentHost();
     const gtmCodeInput = $("#gtmCodeInput");
     if (gtmCodeInput && state.isInjected && !gtmCodeInput.value) gtmCodeInput.value = state.injectedCode;
     setInjectButtonMode(state.isInjected);
@@ -819,6 +822,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 
+  const sidePanelButton = $("#sidePanelButton");
+  if (sidePanelButton) {
+    sidePanelButton.hidden = isSidePanel || !chrome.sidePanel?.open;
+    sidePanelButton.addEventListener("click", () => {
+      // Called straight from the click: sidePanel.open needs the user gesture
+      chrome.sidePanel.open({windowId: activeTab?.windowId ?? chrome.windows.WINDOW_ID_CURRENT})
+        .then(() => window.close())
+        .catch(() => toast("Could not open the sidebar"));
+    });
+  }
+
+  // The side panel stays open across tabs, so follow the active tab and its site
+  if (isSidePanel) {
+    chrome.tabs.onActivated.addListener(({windowId}) => {
+      if (windowId === activeTab?.windowId) location.reload();
+    });
+    chrome.tabs.onUpdated.addListener((tabId, info) => {
+      if (tabId !== state.tabId || !info.url) return;
+      try {
+        if (new URL(info.url).hostname !== state.domain) location.reload();
+      } catch (_) {}
+    });
+  }
+
   const settingsButton = $("#settingsButton");
   if (settingsButton) {
     settingsButton.addEventListener("click", () => {
@@ -960,7 +987,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       removeGtmButton.textContent = "Remove";
       if (response?.ok) {
         const gtmWebsite = $("#gtmWebsite");
-        if (gtmWebsite) gtmWebsite.value = currentHost();
+        if (gtmWebsite) gtmWebsite.value = "";
         const gtmCodeInput = $("#gtmCodeInput");
         if (gtmCodeInput) gtmCodeInput.value = "";
         setInjectButtonMode(false);

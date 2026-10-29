@@ -1,173 +1,181 @@
 /* =========================================================================
    DataLayer Checker Pro - Theme Variables (Light & Dark Mode)
+   Neutral Chrome / DevTools greys with one blue accent; JSON colours follow DevTools.
    ========================================================================= */
 :root {
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   box-sizing: border-box;
 
-  /* --- Light Theme (Default: 100% Identical to Existing Design) --- */
   --bg-app: #ffffff;
   --bg-topbar: #ffffff;
-  --bg-settings: #fbfcfe;
-  --bg-statusbar: #f7f9fc;
-  --bg-sidebar: #fcfdff;
-  --bg-tools: #ffffff;
+  --bg-settings: #ffffff;
+  --bg-statusbar: #f8f9fa;
+  --bg-sidebar: #f8f9fa;
+  --bg-tools: #f8f9fa;
   --bg-details: #ffffff;
   --bg-input: #ffffff;
-  --bg-hover: #f3f6fb;
-  --bg-active: #edf4ff;
-  --border-line: #e8edf4;
-  --border-input: #dce3ec;
-  --text-main: #172033;
-  --text-title: #182235;
-  --text-muted: #7a879b;
-  --text-dim: #96a2b4;
-  --blue: #2563eb;
-  --blue-dark: #1d4ed8;
-  --green: #0c9a6a;
-  --orange: #c44b22;
+  --bg-hover: #f1f3f4;
+  --bg-active: #e8f0fe;
+  --border-line: #e0e0e0;
+  --border-input: #c4c7c5;
+  --text-main: #1f1f1f;
+  --text-title: #1f1f1f;
+  --text-muted: #5f6368;
+  --text-dim: #80868b;
+  --blue: #0b57d0;
+  --blue-dark: #0842a0;
+  --on-blue: #ffffff;
+  --focus-ring: rgba(11, 87, 208, 0.2);
+  --green: #188038;
+  --orange: #c41a16;
+  --danger: #b3261e;
   --icon-btn-bg: transparent;
   --icon-btn-border: transparent;
-  --icon-btn-color: #475569;
-  --icon-btn-hover-bg: #f1f5f9;
-  --icon-btn-hover-border: #e2e8f0;
-  --icon-btn-hover-color: #0f172a;
+  --icon-btn-color: #5f6368;
+  --icon-btn-hover-bg: #f1f3f4;
+  --icon-btn-hover-border: transparent;
+  --icon-btn-hover-color: #1f1f1f;
   --action-btn-bg: #ffffff;
-  --action-btn-border: #e2e8f0;
-  --action-btn-color: #526077;
-  --action-btn-hover-bg: #f7faff;
-  --action-btn-hover-border: #bdd2ff;
-  --filter-bg: #f7f9fc;
-  --filter-border: #e6ebf2;
-  --filter-color: #68778e;
-  --json-key: #334155;
-  --json-key-important: #1e3a8a;
-  --json-string: #c44b22;
-  --json-number: #2872cf;
-  --json-boolean: #7652c8;
-  --json-null: #cf4261;
-  --json-bracket: #64748b;
-  --json-arrow: #64748b;
-  --highlight-bg: rgba(37, 99, 235, 0.06);
-  --highlight-border: #2563eb;
-  --highlight-outer-border: rgba(191, 219, 254, 0.8);
-  --toast-bg: #172033;
+  --action-btn-border: #c4c7c5;
+  --action-btn-color: #3c4043;
+  --action-btn-hover-bg: #f8f9fa;
+  --action-btn-hover-border: #0b57d0;
+  --filter-bg: #ffffff;
+  --filter-border: #c4c7c5;
+  --filter-color: #3c4043;
+  --json-key: #881280;
+  --json-key-important: #681da8;
+  --json-string: #c41a16;
+  --json-number: #1a1aa6;
+  --json-boolean: #0d22aa;
+  --json-null: #80868b;
+  --json-bracket: #5f6368;
+  --json-arrow: #5f6368;
+  --highlight-bg: rgba(11, 87, 208, 0.06);
+  --highlight-border: #0b57d0;
+  --highlight-outer-border: rgba(11, 87, 208, 0.18);
+  --toast-bg: #303134;
   --toast-color: #ffffff;
   --toast-border: transparent;
-  --tag-bg: #f0f3f7;
-  --tag-color: #64748b;
-  --switch-off: #cbd5e1;
+  --tag-bg: #f1f3f4;
+  --tag-color: #5f6368;
+  --switch-off: #bdc1c6;
 }
 
-/* --- Dark Theme (Clean Slate Inversion) --- */
 .dark, :root.dark, body.dark {
-  --bg-app: #0f172a;
-  --bg-topbar: #0f172a;
-  --bg-settings: #1e293b;
-  --bg-statusbar: #1e293b;
-  --bg-sidebar: #1e293b;
-  --bg-tools: #1e293b;
-  --bg-details: #1e293b;
-  --bg-input: #0f172a;
-  --bg-hover: #334155;
-  --bg-active: rgba(56, 189, 248, 0.18);
-  --border-line: #334155;
-  --border-input: #334155;
-  --text-main: #f8fafc;
-  --text-title: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
-  --blue: #38bdf8;
-  --blue-dark: #0284c7;
-  --green: #34d399;
-  --orange: #34d399;
+  --bg-app: #1f1f1f;
+  --bg-topbar: #1f1f1f;
+  --bg-settings: #1f1f1f;
+  --bg-statusbar: #282828;
+  --bg-sidebar: #282828;
+  --bg-tools: #282828;
+  --bg-details: #1f1f1f;
+  --bg-input: #1f1f1f;
+  --bg-hover: #333537;
+  --bg-active: rgba(168, 199, 250, 0.14);
+  --border-line: #3c4043;
+  --border-input: #5f6368;
+  --text-main: #e3e3e3;
+  --text-title: #e3e3e3;
+  --text-muted: #9aa0a6;
+  --text-dim: #80868b;
+  --blue: #a8c7fa;
+  --blue-dark: #7cacf8;
+  --on-blue: #062e6f;
+  --focus-ring: rgba(168, 199, 250, 0.25);
+  --green: #81c995;
+  --orange: #f28b82;
+  --danger: #f2b8b5;
   --icon-btn-bg: transparent;
   --icon-btn-border: transparent;
-  --icon-btn-color: #cbd5e1;
-  --icon-btn-hover-bg: #1e293b;
-  --icon-btn-hover-border: #334155;
-  --icon-btn-hover-color: #f8fafc;
-  --action-btn-bg: #1e293b;
-  --action-btn-border: #475569;
-  --action-btn-color: #f8fafc;
-  --action-btn-hover-bg: #334155;
-  --action-btn-hover-border: #38bdf8;
-  --filter-bg: #0f172a;
-  --filter-border: #334155;
-  --filter-color: #94a3b8;
-  --json-key: #93c5fd;
-  --json-key-important: #93c5fd;
-  --json-string: #34d399;
-  --json-number: #f472b6;
-  --json-boolean: #a78bfa;
-  --json-null: #f87171;
-  --json-bracket: #94a3b8;
-  --json-arrow: #94a3b8;
-  --highlight-bg: rgba(59, 130, 246, 0.12);
-  --highlight-border: #3b82f6;
-  --highlight-outer-border: rgba(30, 58, 138, 0.4);
-  --toast-bg: #0f172a;
-  --toast-color: #f8fafc;
-  --toast-border: #334155;
-  --tag-bg: #334155;
-  --tag-color: #94a3b8;
-  --switch-off: #475569;
+  --icon-btn-color: #c4c7c5;
+  --icon-btn-hover-bg: #333537;
+  --icon-btn-hover-border: transparent;
+  --icon-btn-hover-color: #e3e3e3;
+  --action-btn-bg: transparent;
+  --action-btn-border: #5f6368;
+  --action-btn-color: #e3e3e3;
+  --action-btn-hover-bg: #333537;
+  --action-btn-hover-border: #a8c7fa;
+  --filter-bg: transparent;
+  --filter-border: #5f6368;
+  --filter-color: #c4c7c5;
+  --json-key: #c58af9;
+  --json-key-important: #d7aefb;
+  --json-string: #f29766;
+  --json-number: #9980ff;
+  --json-boolean: #8ab4f8;
+  --json-null: #9aa0a6;
+  --json-bracket: #9aa0a6;
+  --json-arrow: #9aa0a6;
+  --highlight-bg: rgba(168, 199, 250, 0.08);
+  --highlight-border: #a8c7fa;
+  --highlight-outer-border: rgba(168, 199, 250, 0.22);
+  --toast-bg: #e3e3e3;
+  --toast-color: #1f1f1f;
+  --toast-border: transparent;
+  --tag-bg: #333537;
+  --tag-color: #9aa0a6;
+  --switch-off: #5f6368;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --bg-app: #0f172a;
-    --bg-topbar: #0f172a;
-    --bg-settings: #1e293b;
-    --bg-statusbar: #1e293b;
-    --bg-sidebar: #1e293b;
-    --bg-tools: #1e293b;
-    --bg-details: #1e293b;
-    --bg-input: #0f172a;
-    --bg-hover: #334155;
-    --bg-active: rgba(56, 189, 248, 0.18);
-    --border-line: #334155;
-    --border-input: #334155;
-    --text-main: #f8fafc;
-    --text-title: #f8fafc;
-    --text-muted: #94a3b8;
-    --text-dim: #64748b;
-    --blue: #38bdf8;
-    --blue-dark: #0284c7;
-    --green: #34d399;
-    --orange: #34d399;
+    --bg-app: #1f1f1f;
+    --bg-topbar: #1f1f1f;
+    --bg-settings: #1f1f1f;
+    --bg-statusbar: #282828;
+    --bg-sidebar: #282828;
+    --bg-tools: #282828;
+    --bg-details: #1f1f1f;
+    --bg-input: #1f1f1f;
+    --bg-hover: #333537;
+    --bg-active: rgba(168, 199, 250, 0.14);
+    --border-line: #3c4043;
+    --border-input: #5f6368;
+    --text-main: #e3e3e3;
+    --text-title: #e3e3e3;
+    --text-muted: #9aa0a6;
+    --text-dim: #80868b;
+    --blue: #a8c7fa;
+    --blue-dark: #7cacf8;
+    --on-blue: #062e6f;
+    --focus-ring: rgba(168, 199, 250, 0.25);
+    --green: #81c995;
+    --orange: #f28b82;
+    --danger: #f2b8b5;
     --icon-btn-bg: transparent;
     --icon-btn-border: transparent;
-    --icon-btn-color: #cbd5e1;
-    --icon-btn-hover-bg: #1e293b;
-    --icon-btn-hover-border: #334155;
-    --icon-btn-hover-color: #f8fafc;
-    --action-btn-bg: #1e293b;
-    --action-btn-border: #475569;
-    --action-btn-color: #f8fafc;
-    --action-btn-hover-bg: #334155;
-    --action-btn-hover-border: #38bdf8;
-    --filter-bg: #0f172a;
-    --filter-border: #334155;
-    --filter-color: #94a3b8;
-    --json-key: #93c5fd;
-    --json-key-important: #93c5fd;
-    --json-string: #34d399;
-    --json-number: #f472b6;
-    --json-boolean: #a78bfa;
-    --json-null: #f87171;
-    --json-bracket: #94a3b8;
-    --json-arrow: #94a3b8;
-    --highlight-bg: rgba(59, 130, 246, 0.12);
-    --highlight-border: #3b82f6;
-    --highlight-outer-border: rgba(30, 58, 138, 0.4);
-    --toast-bg: #0f172a;
-    --toast-color: #f8fafc;
-    --toast-border: #334155;
-    --tag-bg: #334155;
-    --tag-color: #94a3b8;
-    --switch-off: #475569;
+    --icon-btn-color: #c4c7c5;
+    --icon-btn-hover-bg: #333537;
+    --icon-btn-hover-border: transparent;
+    --icon-btn-hover-color: #e3e3e3;
+    --action-btn-bg: transparent;
+    --action-btn-border: #5f6368;
+    --action-btn-color: #e3e3e3;
+    --action-btn-hover-bg: #333537;
+    --action-btn-hover-border: #a8c7fa;
+    --filter-bg: transparent;
+    --filter-border: #5f6368;
+    --filter-color: #c4c7c5;
+    --json-key: #c58af9;
+    --json-key-important: #d7aefb;
+    --json-string: #f29766;
+    --json-number: #9980ff;
+    --json-boolean: #8ab4f8;
+    --json-null: #9aa0a6;
+    --json-bracket: #9aa0a6;
+    --json-arrow: #9aa0a6;
+    --highlight-bg: rgba(168, 199, 250, 0.08);
+    --highlight-border: #a8c7fa;
+    --highlight-outer-border: rgba(168, 199, 250, 0.22);
+    --toast-bg: #e3e3e3;
+    --toast-color: #1f1f1f;
+    --toast-border: transparent;
+    --tag-bg: #333537;
+    --tag-color: #9aa0a6;
+    --switch-off: #5f6368;
   }
 }
 
@@ -321,7 +329,7 @@ html, body {
 }
 
 .master-switch input:checked + .master-slider {
-  background: #10b981;
+  background: var(--green);
 }
 
 .master-switch input:checked + .master-slider:before {
@@ -332,7 +340,7 @@ html, body {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.2px;
-  color: #10b981;
+  color: var(--green);
   transition: color 0.15s ease;
 }
 
@@ -397,6 +405,10 @@ html, body {
   cursor: pointer;
   padding: 6px;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-button[hidden] {
+  display: none;
 }
 
 .icon-button:hover {
@@ -593,7 +605,7 @@ html, body {
 
 .gtm-field:focus {
   border-color: var(--blue);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .gtm-actions {
@@ -635,7 +647,7 @@ html, body {
 .highlight-input:focus,
 .search-box:focus-within {
   border-color: var(--blue);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .primary-button {
@@ -643,7 +655,7 @@ html, body {
   padding: 0 13px;
   border: 0;
   border-radius: 7px;
-  color: white;
+  color: var(--on-blue);
   background: var(--blue);
   font-size: 11px;
   font-weight: 650;
@@ -657,12 +669,13 @@ html, body {
 }
 
 .primary-button.remove-mode {
-  background: #f43f5e;
-  color: #ffffff;
+  background: transparent;
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--border-input);
 }
 
 .primary-button.remove-mode:hover {
-  background: #e11d48;
+  background: var(--bg-hover);
 }
 
 .highlight-group {
@@ -730,7 +743,6 @@ html, body {
   color: var(--blue-dark);
   text-decoration: underline;
   background-color: var(--bg-hover);
-  box-shadow: 0 0 8px rgba(37, 99, 235, 0.18);
 }
 
 /* =========================================================================
@@ -778,7 +790,7 @@ html, body {
 }
 
 .gtm-badge.detected .status-dot {
-  background: #22b07c;
+  background: var(--green);
 }
 
 .status-dot {
@@ -1336,4 +1348,71 @@ html, body {
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* =========================================================================
+   Settings View: replaces the event workspace while open
+   ========================================================================= */
+.settings-panel:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-bottom: 0;
+}
+
+.settings-panel:not([hidden]) ~ .workspace,
+.settings-panel:not([hidden]) ~ .statusbar {
+  display: none;
+}
+
+/* =========================================================================
+   Side Panel: fluid size, stacked layout on narrow widths
+   ========================================================================= */
+.side-panel,
+.side-panel body {
+  width: 100%;
+  height: 100vh;
+}
+
+.side-panel .sidebar {
+  width: 40%;
+  min-width: 200px;
+}
+
+@media (max-width: 600px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .side-panel .topbar {
+    padding: 0 10px;
+  }
+
+  .side-panel .brand-icon {
+    display: none;
+  }
+
+  .side-panel .brand strong {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .side-panel .workspace {
+    flex-direction: column;
+  }
+
+  .side-panel .sidebar {
+    width: 100%;
+    max-height: 42%;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-line);
+  }
+
+  .side-panel .detail-toolbar {
+    padding: 0 10px;
+  }
+
+  .side-panel .action-button span {
+    display: none;
+  }
 }
