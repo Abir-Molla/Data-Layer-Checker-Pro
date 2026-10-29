@@ -746,8 +746,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         } else v.textContent = text;
         const copy = document.createElement("button");
         copy.className = "copy-param";
-        // SECTION.path, for example CUSTOMER.customer.city
-        const copied = `${label.split(" · ")[0]}.${key}`;
+        // The full dataLayer path, for example user_data.email: it pastes straight into a Data Layer Variable
+        const copied = key;
         copy.title = `Copy ${copied}`;
         copy.setAttribute("aria-label", `Copy ${copied}`);
         copy.innerHTML = COPY_ICON_SVG;

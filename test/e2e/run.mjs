@@ -112,9 +112,9 @@ try {
   await sleep(1500);
   const draftFields = await evaluate(extSession, `document.getElementById("gtmWebsite").value + "|" + document.getElementById("gtmCodeInput").value`);
   assert.strictEqual(draftFields, "https://draft.example/|GTM-DRAFT1 pending", "draft fields should survive a popup reopen");
-  // The row copy icon names the SECTION.path it copies
+  // The row copy icon names the dataLayer path it copies
   const copyTitle = await evaluate(extSession, `document.querySelector(".kv-section .kv-row .copy-param")?.title`);
-  assert(/^Copy [A-Z_ ]+\.\S+$/.test(copyTitle), "copy icon should name SECTION.path: " + copyTitle);
+  assert(/^Copy \S+$/.test(copyTitle) && !/^Copy [A-Z]+\./.test(copyTitle), "copy icon should name the plain path: " + copyTitle);
   // Opening the popup when events already exist must render their details (guards against init-order errors)
   const detailsAfterReopen = await evaluate(extSession, `document.querySelectorAll(".event-row").length + "|" + document.querySelectorAll(".kv-section").length`);
   assert(/^[1-9]\d*\|[1-9]\d*$/.test(detailsAfterReopen), "popup should list events and render details on reopen: " + detailsAfterReopen);
