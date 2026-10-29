@@ -746,10 +746,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         } else v.textContent = text;
         const copy = document.createElement("button");
         copy.className = "copy-param";
-        copy.title = "Copy value";
-        copy.setAttribute("aria-label", `Copy value of ${key}`);
+        copy.title = "Copy parameter name";
+        copy.setAttribute("aria-label", `Copy parameter name ${key}`);
         copy.innerHTML = COPY_ICON_SVG;
-        copy.addEventListener("click", () => copyText(text, copy));
+        copy.addEventListener("click", () => copyText(key, copy));
         row.append(k, v, copy);
         table.append(row);
       }
