@@ -57,14 +57,16 @@ Dark and light themes. Works from the popup or the side panel.
 
 ## Install
 
-The extension is not in the Chrome Web Store yet. Install it from this repository:
+**Chrome Web Store:** coming soon. Search for *DataLayer Checker Pro* and press **Add to Chrome**.
 
-1. Click **Code → Download ZIP** and unzip it.
+**From a ZIP (testing):**
+
+1. Unzip the release file.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the unzipped folder (the one that contains `manifest.json`).
 4. Pin the extension, open a page, and click the icon.
 
-When you update, download the new ZIP and press the reload button on the extension card.
+When you update, load the new folder or press the reload button on the extension card.
 
 ## Privacy
 
@@ -111,7 +113,7 @@ Fonts: Geist and Geist Mono by Vercel, under the SIL Open Font License. See [THI
 
 ## Feedback
 
-Found a bug or a wrong cookie label? Open an [issue](../../issues) with the page type, what you saw and what you expected. Pull requests are not accepted, because of the license above.
+Found a bug or a wrong cookie label? Contact the author through [abirmolla.com](https://abirmolla.com) with the page type, what you saw and what you expected.
 
 ---
 
