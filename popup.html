@@ -90,7 +90,7 @@
           <div class="setting-line">
             <div>
               <b>Shopify Sandbox dataLayer → GTM</b>
-              <small>Push dataLayer events from the Shopify pixel sandbox into the page's dataLayer. Most useful with the GTM Preview Loader.</small>
+              <small>Send the Shopify pixel sandbox's dataLayer events to the page's GTM.</small>
             </div>
             <label class="switch">
               <input type="checkbox" id="sandboxToggle">
@@ -101,7 +101,7 @@
           <div class="setting-line">
             <div>
               <b>Keep events across pages</b>
-              <small>Don't clear the list on page load, useful for checkout flows</small>
+              <small>Keep events when the page reloads. Handy for checkout.</small>
             </div>
             <label class="switch">
               <input type="checkbox" id="persistToggle">
@@ -111,8 +111,19 @@
 
           <div class="setting-line">
             <div>
+              <b>Capture network hits</b>
+              <small>Off by default. Shows GA4, Meta and Ads requests.</small>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="networkToggle">
+              <span></span>
+            </label>
+          </div>
+
+          <div class="setting-line">
+            <div>
               <b>GTM Preview tools</b>
-              <small>Tag Assistant: status colour bar on tag cards, a header filter (search and tag types), and a label on hits with issues</small>
+              <small>Tag Assistant: status bars, tag filter, issue labels.</small>
             </div>
             <label class="switch">
               <input type="checkbox" id="tagHighlightToggle">
@@ -123,7 +134,7 @@
           <div class="setting-line">
             <div>
               <b>GTM workspace tools</b>
-              <small>Type dropdown on the Tags, Triggers and Variables lists, Built-In Variables folded away, a pencil on variable fields to edit that variable, and a copy button for the container ID</small>
+              <small>Type filter, folded built-ins, variable pencil, ID copy.</small>
             </div>
             <label class="switch">
               <input type="checkbox" id="workspaceFilterToggle">
@@ -131,6 +142,17 @@
             </label>
           </div>
 
+
+          <div class="highlight-group">
+            <div class="setting-line highlight-setting">
+              <div>
+                <b>Highlight key parameters</b>
+                <small>Comma separated parameter names</small>
+              </div>
+            </div>
+            <input id="highlightInput" class="highlight-input" placeholder="items, ecommerce, user_data, cart_state">
+            <button id="saveSettingsBtn" class="text-button save-settings-btn">Save settings</button>
+          </div>
         </div>
 
         <!-- Right Column: GTM Preview Loader -->
@@ -146,28 +168,6 @@
               <button id="injectButton" class="primary-button">Save &amp; Inject</button>
               <button id="removeGtmButton" class="primary-button remove-mode" hidden>Remove</button>
             </div>
-          </div>
-
-          <div class="setting-line">
-            <div>
-              <b>Capture network hits</b>
-              <small>Off by default. Turn on while debugging to see the GA4, Meta and Google Ads requests the page sends</small>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="networkToggle">
-              <span></span>
-            </label>
-          </div>
-
-          <div class="highlight-group">
-            <div class="setting-line highlight-setting">
-              <div>
-                <b>Highlight key parameters</b>
-                <small>Comma separated parameter names</small>
-              </div>
-            </div>
-            <input id="highlightInput" class="highlight-input" placeholder="items, ecommerce, user_data, cart_state">
-            <button id="saveSettingsBtn" class="text-button save-settings-btn">Save settings</button>
           </div>
         </div>
       </div>
