@@ -11,8 +11,11 @@
 .dlpro-showhide{margin-left:14px;color:#1a73e8;cursor:pointer;font-size:inherit;text-decoration:none}
 .dlpro-showhide:hover{text-decoration:underline}
 .dlpro-edit-var{display:inline-grid;place-items:center;align-self:stretch;width:40px;margin-left:-1px;padding:0;border:1px solid #dadce0;border-radius:0 4px 4px 0;background:#f8f9fa;color:#5f6368;cursor:pointer}
-.dlpro-edit-var:hover{background:#e8eaed;color:#1a73e8}
-.dlpro-edit-var svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dlpro-edit-var:hover{background:#e8f0fe}
+.dlpro-edit-var svg{width:18px;height:18px;fill:currentColor}
+.dlpro-var-menu{position:absolute;z-index:99999;margin-top:4px;min-width:200px;max-width:360px;padding:6px;border:1px solid #dadce0;border-radius:8px;background:#fff;box-shadow:0 6px 24px rgba(60,64,67,.25)}
+.dlpro-var-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:6px;background:none;text-align:left;font:13px Roboto,Arial,sans-serif;color:#3c4043;cursor:pointer;overflow-wrap:anywhere}
+.dlpro-var-menu button:hover{background:#e8f0fe}
 .dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin:0 2px 0 -4px;padding:0;border:0;border-radius:50%;color:#5f6368;background:transparent;cursor:pointer;vertical-align:middle;outline:none}
 .dlpro-copy-id:hover{background:rgba(60,64,67,.1)}
 .dlpro-copy-id:focus-visible{background:rgba(60,64,67,.14)}
@@ -106,46 +109,61 @@
     }
   }
 
-  // Variable quick edit: a pencil beside any field that holds a {{Variable}}. It opens that variable in a new tab,
-  // so the tag you are editing is left untouched.
-  const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>';
-  const PENDING_KEY = "dlpro_open_variable";
-  const variableName = (value) => /\{\{([^{}]+)\}\}/.exec(value || "")?.[1].trim() || "";
+  // Variable quick edit: a pencil beside any field that holds a {{Variable}}. It opens GTM's own variable picker,
+  // finds that variable's row and presses its info button, which opens the variable editor over the tag.
+  const PENCIL = '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+  const variableNames = (value) => [...new Set([...(value || "").matchAll(/\{\{([^{}]+)\}\}/g)].map((m) => m[1].trim()))];
+
+  function openVariable(variableButton, name) {
+    variableButton.click();
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const row = [...document.querySelectorAll(".gtm-picker__row")].find((r) => r.querySelector(".column-name")?.textContent.trim() === name);
+      const info = row?.querySelector(".gtm-info-outline-icon");
+      if (info) { clearInterval(timer); info.click(); }
+      else if (Date.now() - started > 5000) clearInterval(timer);
+    }, 120);
+  }
+
+  function chooseVariable(pencil, names, pick) {
+    document.querySelector(".dlpro-var-menu")?.remove();
+    const menu = document.createElement("div");
+    menu.className = "dlpro-var-menu";
+    for (const name of names) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.textContent = name;
+      item.addEventListener("click", () => { menu.remove(); pick(name); });
+      menu.append(item);
+    }
+    pencil.after(menu);
+    const close = (event) => { if (!menu.contains(event.target)) { menu.remove(); document.removeEventListener("click", close, true); } };
+    setTimeout(() => document.addEventListener("click", close, true), 0);
+  }
 
   function addEditButtons() {
     for (const input of document.querySelectorAll("gtm-tag-editor input.wd-text-input, gtm-veditor input.wd-text-input, gtm-veditor textarea")) {
       const btn = input.parentElement?.querySelector(".gtm-text-input__variable-btn");
-      const name = variableName(input.value);
+      const names = variableNames(input.value);
       const existing = input.parentElement?.querySelector(".dlpro-edit-var");
-      if (!btn || !name) { existing?.remove(); continue; }
-      if (existing) { existing.dataset.name = name; continue; }
+      if (!btn || !names.length) { existing?.remove(); continue; }
+      if (existing) { existing.dataset.names = JSON.stringify(names); continue; }
       const pencil = document.createElement("button");
       pencil.type = "button";
       pencil.className = "dlpro-edit-var";
-      pencil.dataset.name = name;
-      pencil.title = "Open this variable in a new tab";
-      pencil.setAttribute("aria-label", "Open this variable in a new tab");
+      pencil.dataset.names = JSON.stringify(names);
+      pencil.title = "Edit variable";
+      pencil.setAttribute("aria-label", "Edit variable");
       pencil.innerHTML = PENCIL;
       pencil.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        const url = location.href.replace(/(#\/container\/accounts\/\d+\/containers\/\d+\/workspaces\/\d+).*/, "$1/variables");
-        chrome.storage.local.set({[PENDING_KEY]: {name: pencil.dataset.name, at: Date.now()}}).then(() => window.open(url, "_blank"));
+        const all = JSON.parse(pencil.dataset.names);
+        if (all.length === 1) openVariable(btn, all[0]);
+        else chooseVariable(pencil, all, (name) => openVariable(btn, name));
       });
       btn.after(pencil);
     }
-  }
-
-  // In the tab opened above: open the requested variable once its row is on screen
-  async function openPendingVariable() {
-    if (!/\/variables$/.test(location.hash)) return;
-    const {[PENDING_KEY]: pending} = await chrome.storage.local.get(PENDING_KEY);
-    if (!pending) return;
-    if (Date.now() - pending.at > 30000) { chrome.storage.local.remove(PENDING_KEY); return; }
-    const link = [...document.querySelectorAll("table.gtm-multiselect-table tbody tr a")].find((a) => a.textContent.trim() === pending.name);
-    if (!link) return;
-    chrome.storage.local.remove(PENDING_KEY);
-    link.click();
   }
 
   function scan() {
@@ -153,7 +171,6 @@
     addCopyButton();
     foldBuiltIns();
     addEditButtons();
-    openPendingVariable();
     document.querySelectorAll(".card--table").forEach(augment);
   }
 
@@ -161,7 +178,7 @@
     on = enabled;
     document.getElementById(STYLE_ID)?.remove();
     if (!enabled) {
-      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id, .dlpro-edit-var").forEach((el) => el.remove());
+      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id, .dlpro-edit-var, .dlpro-var-menu").forEach((el) => el.remove());
       document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
       document.querySelectorAll(".dlpro-showhide").forEach((el) => el.remove());
       document.querySelectorAll(".card--table[data-dlpro-bound]").forEach((card) => { card.removeAttribute("data-dlpro-collapsed"); delete card.dataset.dlproBound; });

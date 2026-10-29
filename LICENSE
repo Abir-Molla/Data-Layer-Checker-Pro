@@ -1,0 +1,63 @@
+DATALAYER CHECKER PRO - SOURCE-AVAILABLE LICENSE
+Version 1.0
+
+Copyright (c) 2024-2026 Abir Molla. All Rights Reserved.
+
+This software ("DataLayer Checker Pro") is free to use. It is NOT open source.
+The source code is published so that people can read it, audit it and use the
+extension. All other rights are reserved by the copyright holder.
+
+1. WHAT YOU MAY DO (the whole grant)
+   a) Install and use the unmodified extension for any lawful purpose, personal
+      or commercial, without payment.
+   b) Read the source code to understand how it works and to check what it does.
+   c) Share the link to the official repository:
+      https://github.com/Abir-Molla/Data-Layer-Checker-Pro
+
+2. WHAT YOU MAY NOT DO
+   a) MODIFY. Do not edit, change, adapt, translate, extend, patch, fix or
+      "improve" any part of this software or its assets.
+   b) USE AI TO MODIFY OR REUSE IT. Do not use any AI or machine-learning tool
+      (including ChatGPT, Claude, Copilot, Gemini, Cursor, or any other AI,
+      LLM or code assistant) to modify, rewrite, refactor, translate, extend,
+      summarise-for-reuse, re-implement or create a derivative of this
+      software, its source code, its design, its user interface or its assets.
+   c) TRAIN ON IT. Do not copy, scrape, index or use this repository, its code,
+      its images or its text as training, fine-tuning, evaluation or retrieval
+      data for any AI or machine-learning system.
+   d) DERIVE. Do not create derivative works, forks that change the code,
+      clones, "inspired by" copies that reuse its code, structure, wording,
+      icons, logo, colours or screens, or use it as a template or starting point
+      for another product.
+   e) REDISTRIBUTE. Do not sell, rent, sublicense, bundle, mirror, repackage or
+      re-upload the software, in whole or in part, to any extension store,
+      website, marketplace or repository, modified or not.
+   f) REMOVE CREDIT. Do not remove or hide this license, the copyright notice,
+      or the author credit ("Powered by Abir Molla"), and do not present the
+      software as your own.
+   g) USE THE NAME. Do not use the name "DataLayer Checker Pro", its logo or
+      its branding for any other product or service.
+
+3. THIRD-PARTY PARTS
+   The Geist and Geist Mono fonts in /fonts belong to Vercel and are licensed
+   under the SIL Open Font License 1.1 (see fonts/OFL.txt and
+   THIRD_PARTY_NOTICES.md). This license does not change the terms of that
+   font license. Google, Google Tag Manager, Google Analytics, Meta, Shopify and
+   other product names are trademarks of their owners. This project is not
+   affiliated with or endorsed by them.
+
+4. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE. You are
+   responsible for using it only on websites you own or are authorised to test.
+
+5. TERMINATION AND ENFORCEMENT
+   Any breach of section 2 ends your rights under this license immediately.
+   The author may take action against breaches, including takedown requests to
+   stores and hosting platforms.
+
+6. PERMISSION
+   To ask for permission to do something this license does not allow, contact
+   the author through https://abirmolla.com and wait for written approval.
