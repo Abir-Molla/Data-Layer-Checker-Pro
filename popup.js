@@ -380,7 +380,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateCounts();
     state.events = deduplicateAndSequence(state.events);
     eventIssues = computeIssues();
-    const visible = state.filter === "cookies" ? filteredEvents() : filteredEvents().slice().reverse();
+    const grouped = state.filter === "cookies" || state.filter === "storage";
+    const visible = grouped ? filteredEvents() : filteredEvents().slice().reverse();
     const pageCount = new Set(state.events.map((event) => event.page?.id ?? null)).size;
     eventsList.replaceChildren();
     $("#eventCount").textContent = String(state.events.length);
@@ -404,10 +405,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     let lastPage;
     let lastGroup;
     for (const event of visible) {
-      if (state.filter === "cookies" && event.payload.Platform !== lastGroup) {
+      if (grouped && event.payload.Platform !== lastGroup) {
         lastGroup = event.payload.Platform;
         const divider = document.createElement("div");
-        divider.className = "page-divider";
+        divider.className = "page-divider group-divider";
         divider.textContent = `${lastGroup} · ${visible.filter((item) => item.payload.Platform === lastGroup).length}`;
         eventsList.append(divider);
       }
@@ -1392,6 +1393,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     state.setup = items;
     renderEvents();
   }
+  // Storage keys grouped by the tool that most likely wrote them
+  const STORAGE_PLATFORMS = [
+    ["Google", /^_ga|^_gcl|^_gid|^gtm|^google|^_dcid|^FP(ID|LC)/i],
+    ["Meta", /^_fb|^fbq|^fbp|^fbevents/i],
+    ["TikTok", /^ttq|^_tt|tiktok/i],
+    ["Klaviyo", /klaviyo|^__kla/i],
+    ["Pinterest / Snapchat / LinkedIn", /^_pin|pintrk|^_scid|^li_|linkedin/i],
+    ["Clarity / Hotjar", /^_cl[ck]|^_clsk|^_hj/i],
+    ["Consent", /consent|cmp|cookiebanner|cookie_notice/i],
+    ["Shopify pixels", /^wpm|^ri-|^trackedSourceId|^web-?pixel|^customerPrivacy/i],
+    ["Shopify", /shopify|^_shs|^_?_?shop|^cart|^checkout|^localization/i],
+    ["Debug tools", /pixel.?helper|^debug|^insighter|^stape/i]
+  ];
+  const STORAGE_GROUP_ORDER = ["Google", "Meta", "TikTok", "Klaviyo", "Pinterest / Snapchat / LinkedIn", "Clarity / Hotjar", "Consent", "Shopify pixels", "Shopify", "Debug tools", "Other"];
+  const storagePlatform = (key) => STORAGE_PLATFORMS.find(([, re]) => re.test(key))?.[0] || "Other";
+
   // Storage viewer: the page's localStorage and sessionStorage as list items, read from the top frame
   async function loadStorage() {
     try {
@@ -1399,7 +1416,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         target: {tabId: state.tabId},
         func: () => ["localStorage", "sessionStorage"].flatMap((area) => Object.keys(window[area]).map((key) => [area, key, window[area].getItem(key)]))
       });
-      state.storage = result.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1])).map(([area, key, value], index) => {
+      const rank = (key) => STORAGE_GROUP_ORDER.indexOf(storagePlatform(key));
+      state.storage = result.sort((a, b) => rank(a[1]) - rank(b[1]) || a[0].localeCompare(b[0]) || a[1].localeCompare(b[1])).map(([area, key, value], index) => {
         let parsed;
         try { const json = JSON.parse(value); if (json && typeof json === "object") parsed = json; } catch (_) {}
         return {
@@ -1408,7 +1426,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           sourceType: "storage",
           eventName: key,
           storageRef: {area, key},
-          payload: {Storage: area, Size: `${value.length} chars`, Value: value, ...(parsed ? {Parsed: parsed} : {})}
+          payload: {Platform: storagePlatform(key), Storage: area, Size: `${value.length} chars`, Value: value, ...(parsed ? {Parsed: parsed} : {})}
         };
       });
     } catch (_) {
