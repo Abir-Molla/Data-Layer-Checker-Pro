@@ -66,7 +66,8 @@
 
     window.postMessage({
       source: "DL_CHECKER_PRO_V2", type: "EVENT",
-      payload: {id: `${Date.now()}-${++sequence}`, sequence, sourceType, eventName, payload: safePayload, url: location.href, timestamp: Date.now()}
+      // channel: a dataLayer push, or a Shopify analytics event (only pushes are forwarded to the page's GTM)
+      payload: {id: `${Date.now()}-${++sequence}`, sequence, sourceType, eventName, channel: name ? "analytics" : "dataLayer", payload: safePayload, url: location.href, timestamp: Date.now()}
     }, "*");
   }
 

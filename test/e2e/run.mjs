@@ -1,0 +1,115 @@
+// E2E: GTM injection on a CSP-locked checkout + sandbox dataLayer forwarding.
+// Run: node test/e2e/run.mjs   (needs Chrome for Testing; CHROME_EXE overrides the path)
+import {spawn} from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import assert from "node:assert";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ext = path.resolve(here, "../..");
+const EXE = process.env.CHROME_EXE || path.join(os.homedir(), "Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing");
+const BASE = "http://localhost:8790";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const server = spawn(process.execPath, [path.join(here, "server.mjs")], {stdio: "inherit"});
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "dlpro-e2e-"));
+const chrome = spawn(EXE, [`--user-data-dir=${profile}`, "--headless=new", "--remote-debugging-port=9333", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--no-first-run", "about:blank"], {stdio: "ignore"});
+
+let ws, nextId = 0;
+const pending = new Map();
+const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const id = ++nextId; pending.set(id, {resolve, reject});
+  ws.send(JSON.stringify({id, method, params, sessionId}));
+});
+async function evaluate(sessionId, expression) {
+  const r = await send("Runtime.evaluate", {expression, awaitPromise: true, returnByValue: true}, sessionId);
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result.value;
+}
+async function attach(targetId) {
+  return (await send("Target.attachToTarget", {targetId, flatten: true})).sessionId;
+}
+
+try {
+  let webSocketDebuggerUrl;
+  for (let i = 0; i < 60 && !webSocketDebuggerUrl; i++) {
+    try { ({webSocketDebuggerUrl} = await (await fetch("http://127.0.0.1:9333/json/version")).json()); } catch (_) { await sleep(250); }
+  }
+  ws = new WebSocket(webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener("open", r));
+  ws.addEventListener("message", ({data}) => {
+    const msg = JSON.parse(data);
+    if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result); }
+  });
+
+  // Find our service worker by manifest name (Chrome for Testing ships its own extensions too)
+  let sw, swSession;
+  for (let i = 0; i < 40 && !sw; i++) {
+    for (const t of (await send("Target.getTargets")).targetInfos.filter((t) => t.type === "service_worker" && t.url.endsWith("/background.js"))) {
+      const session = await attach(t.targetId);
+      if ((await evaluate(session, "chrome.runtime.getManifest().name").catch(() => "")) === "DataLayer Checker Pro") { sw = t; swSession = session; break; }
+    }
+    if (!sw) await sleep(250);
+  }
+  assert(sw, "extension service worker did not start");
+  const extId = new URL(sw.url).host;
+
+  // Checkout tab
+  const {targetId: pageTarget} = await send("Target.createTarget", {url: `${BASE}/checkouts/cn/abc`});
+  const pageSession = await attach(pageTarget);
+  await sleep(1500);
+
+  // Extension page drives the extension like the popup does
+  // DevTools can't open extension URLs directly, so the service worker opens the page
+  await evaluate(swSession, `chrome.tabs.create({url: chrome.runtime.getURL("popup.html"), active: false}).then(() => true)`);
+  let extTarget;
+  for (let i = 0; i < 20 && !extTarget; i++) {
+    extTarget = (await send("Target.getTargets")).targetInfos.find((t) => t.type === "page" && t.url.startsWith(`chrome-extension://${extId}/popup.html`));
+    if (!extTarget) await sleep(250);
+  }
+  const extSession = await attach(extTarget.targetId);
+  for (let i = 0; i < 20 && !(await evaluate(extSession, "location.href + ' ' + typeof chrome.tabs").catch(() => "")).endsWith("object"); i++) await sleep(250);
+  const tabId = await evaluate(extSession, `chrome.tabs.query({url: "${BASE}/*"}).then((t) => t[0].id)`);
+
+  assert.strictEqual(await evaluate(pageSession, "!!window.__fakeGtmLoaded"), false, "GTM loaded before injection");
+  await evaluate(extSession, `chrome.storage.local.set({settings: {shopifyEnabled: false, shopifyGtmPreview: true, sandboxForwardOptIn: true}})`);
+
+  const code = `(function(){var s=document.createElement("script");s.src="${BASE}/gtm.js?id=GTM-TEST1";(document.head||document.documentElement).appendChild(s);})();`;
+  const response = await evaluate(extSession, `chrome.runtime.sendMessage({type: "DLPRO_INJECT_GTM", tabId: ${tabId}, tabDomain: "localhost", domain: "localhost", code: ${JSON.stringify(code)}, gtmId: "GTM-TEST1"})`);
+  console.log("inject response:", JSON.stringify(response));
+  assert.strictEqual(response.ok, true);
+  assert.strictEqual(response.reloaded, true, "CSP page should be saved and reloaded");
+
+  await sleep(5000); // reload + sandbox push after 2.5s
+  assert.strictEqual(await evaluate(pageSession, "!!window.__fakeGtmLoaded"), true, "GTM did not load on the CSP checkout after reload");
+  const parentLayer = await evaluate(pageSession, "JSON.stringify(window.dataLayer)");
+  console.log("page dataLayer:", parentLayer);
+  const forwarded = JSON.parse(parentLayer).filter((e) => e.event === "purchase");
+  assert.strictEqual(forwarded.length, 1, "sandbox purchase should be pushed once into the page dataLayer");
+  assert.strictEqual(forwarded[0]["gtm.uniqueEventId"], undefined, "sandbox gtm.* keys must be stripped");
+  assert(!JSON.parse(parentLayer).some((e) => e.event === "gtm.js" && e["gtm.start"] === 1), "sandbox gtm.js must not be forwarded");
+  const seen = await evaluate(pageSession, "window.__gtmSeen.length");
+  assert(seen >= 1, "page GTM did not receive the forwarded push");
+
+  // Listed in the extension as a Shopify event
+  const stored = await evaluate(extSession, `chrome.storage.local.get("dlpro_events_${tabId}").then((r) => (r["dlpro_events_${tabId}"] || []).map((e) => e.sourceType + ":" + e.eventName))`);
+  console.log("listed events:", stored.join(", "));
+  assert(stored.includes("shopify:purchase"));
+
+  // Removing the snippet restores the site's CSP
+  await evaluate(extSession, `chrome.runtime.sendMessage({type: "DLPRO_REMOVE_GTM", tabId: ${tabId}, tabDomain: "localhost", domain: "localhost"})`);
+  await sleep(300);
+  const rules = await evaluate(extSession, "chrome.declarativeNetRequest.getDynamicRules().then((r) => r.length)");
+  assert.strictEqual(rules, 0, "CSP rule should be gone after Remove");
+
+  console.log("e2e: all checks passed");
+} catch (error) {
+  console.error("e2e FAILED:", error.message);
+  process.exitCode = 1;
+} finally {
+  ws?.close(); chrome.kill(); server.kill();
+  await sleep(500);
+  fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+}

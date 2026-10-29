@@ -241,13 +241,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     return base && seconds >= 0 ? `+${seconds.toFixed(2)}s` : "";
   }
 
+  // Page dataLayer pushes and the Shopify pixel sandbox's own dataLayer pushes
+  const isDataLayerPush = (event) => event.sourceType === "dataLayer" || event.channel === "dataLayer";
   const GA4_ECOMMERCE = new Set(["view_item", "view_item_list", "select_item", "add_to_cart", "remove_from_cart", "view_cart", "begin_checkout", "add_shipping_info", "add_payment_info", "purchase", "refund", "add_to_wishlist", "view_promotion", "select_promotion"]);
   const NO_VALUE_EVENTS = new Set(["view_item_list", "select_item", "view_promotion", "select_promotion"]);
 
   // GA4 ecommerce checks on dataLayer pushes: the fields GA4 and the ad platforms need
   function validateEvent(event) {
     const payload = event.payload;
-    if (event.sourceType !== "dataLayer" || !payload || !GA4_ECOMMERCE.has(payload.event)) return [];
+    if (!isDataLayerPush(event) || !payload || !GA4_ECOMMERCE.has(payload.event)) return [];
     const name = payload.event;
     const ecommerce = payload.ecommerce;
     if (!ecommerce || typeof ecommerce !== "object") return ["ecommerce object is missing"];
@@ -282,7 +284,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const event of state.events) {
       const list = validateEvent(event);
       const payload = event.payload;
-      if (event.sourceType === "dataLayer" && payload && GA4_ECOMMERCE.has(payload.event)) {
+      if (isDataLayerPush(event) && payload && GA4_ECOMMERCE.has(payload.event)) {
         const transactionId = payload.event === "purchase" && payload.ecommerce?.transaction_id;
         if (transactionId) {
           if (transactions.has(transactionId)) list.push(`Duplicate purchase: transaction_id ${transactionId} already fired in #${transactions.get(transactionId)}`);
@@ -789,7 +791,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // [selector, setting, default, toast when on, toast when off]
   const SETTING_TOGGLES = [
     ["#persistToggle", "persistEvents", false, "Events now kept across pages", "Events clear on each page load"],
-    ["#networkToggle", "networkEnabled", true, "Network hits captured", "Network hits not captured"]
+    ["#networkToggle", "networkEnabled", true, "Network hits captured", "Network hits not captured"],
+    ["#sandboxToggle", "shopifyGtmPreview", false, "Sandbox dataLayer now pushed to the page's GTM", "Sandbox dataLayer no longer pushed"]
   ];
   function syncSettingToggles() {
     for (const [selector, setting, fallback] of SETTING_TOGGLES) {
@@ -1115,6 +1118,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (response?.ok) {
         $("#gtmWebsite").value = site;
         setInjectButtonMode(true);
+        if (response.reloaded) {
+          toast(`${parsed.gtmId} saved. Reloading the page so GTM can load past its security policy.`);
+          return;
+        }
         if (response.savedOnly) {
           toast(`${parsed.gtmId} saved for ${site}. It loads when you open that site.`);
           return;

@@ -46,6 +46,30 @@ function syncContentScripts(enabled) {
 }
 
 isExtensionEnabled().then(syncContentScripts).catch(() => {});
+
+// Shopify checkout (and other strict sites) send a Content-Security-Policy that blocks the GTM snippet and gtm.js.
+// For sites with a saved GTM snippet only, the page's CSP headers are dropped so the container loads like in GTM Preview.
+const CSP_RULE_ID = 1;
+let cspRuleSync = Promise.resolve();
+function syncCspRules() {
+  cspRuleSync = cspRuleSync.catch(() => {}).then(async () => {
+    const [{dlpro_gtm_snippets: snippets = {}}, enabled] = await Promise.all([chrome.storage.local.get("dlpro_gtm_snippets"), isExtensionEnabled()]);
+    const hosts = enabled ? Object.keys(snippets).filter((host) => snippets[host]?.code) : [];
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: [CSP_RULE_ID],
+      addRules: hosts.length ? [{
+        id: CSP_RULE_ID, priority: 1,
+        action: {type: "modifyHeaders", responseHeaders: ["content-security-policy", "content-security-policy-report-only"].map((header) => ({header, operation: "remove"}))},
+        condition: {requestDomains: hosts, resourceTypes: ["main_frame"]}
+      }] : []
+    });
+  });
+  return cspRuleSync;
+}
+syncCspRules().catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.dlpro_gtm_snippets || changes.extension_enabled)) syncCspRules().catch(() => {});
+});
 chrome.runtime.onStartup.addListener(() => {
   isExtensionEnabled().then(syncContentScripts).catch(() => {});
 });
@@ -206,7 +230,9 @@ chrome.runtime.onInstalled.addListener(async () => {
       // that already track Shopify. Older versions defaulted it ON, so reset once on upgrade.
       shopifyEnabled: settings?.shopifyDefaultOff === true ? settings.shopifyEnabled === true : false,
       shopifyDefaultOff: true,
-      shopifyGtmPreview: settings?.shopifyGtmPreview !== false,
+      // Sandbox → page dataLayer is its own opt-in toggle now; keep it on only where it was effectively on before
+      shopifyGtmPreview: settings?.sandboxForwardOptIn === true ? settings.shopifyGtmPreview === true : settings?.shopifyEnabled === true && settings?.shopifyGtmPreview !== false,
+      sandboxForwardOptIn: true,
       lastGtmId: settings?.lastGtmId || "",
       highlightKeys: settings?.highlightKeys || ["items", "ecommerce", "user_data", "cart_state"]
     }});
@@ -241,7 +267,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const stored = await chrome.storage.local.get(["settings", "extension_enabled", key, navKey(tabId)]);
       if (stored.extension_enabled === false) return;
       const settings = stored.settings || {shopifyEnabled: false, shopifyGtmPreview: true};
-      if (message.event?.sourceType === "shopify" && settings.shopifyEnabled !== true) return;
+      // Sandbox dataLayer pushes forward to the page's GTM when that toggle is on, and are listed too
+      const forwardToPage = message.event?.sourceType === "shopify" && message.event.channel === "dataLayer" && sender.frameId > 0 && settings.shopifyGtmPreview === true;
+      if (message.event?.sourceType === "shopify" && settings.shopifyEnabled !== true && !forwardToPage) return;
       message.event.page = stored[navKey(tabId)] || null;
 
       const events = Array.isArray(stored[key]) ? stored[key] : [];
@@ -257,24 +285,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         dedupKeys.add(incomingDedupKey);
       }
 
-      // Only the pixel's own events go to the page's GTM. The pixel frame runs its own (published) GTM too, and its
+      // Only the pixel's own dataLayer pushes go to the page's GTM. The pixel frame runs its own (published) GTM too, and its
       // gtm.* and tracking_setup_* results forwarded here doubled every event in Preview (2026-10-29).
+      // Shopify analytics events (checkout_completed etc.) are not pushed: the pixel's own dataLayer already maps them.
       const forwardedName = String(message.event?.eventName || message.event?.payload?.event || "");
-      if (message.event?.sourceType === "shopify" && sender.frameId > 0 && settings.shopifyGtmPreview !== false && !/^(gtm\.|tracking_setup_)/.test(forwardedName)) {
-        const storedGtm = await chrome.storage.local.get(gtmKey(tabId));
-        if (storedGtm[gtmKey(tabId)]) {
-          chrome.scripting.executeScript({
-            target: {tabId, frameIds: [0]}, world: "MAIN", args: [message.event],
-            func: (capturedEvent) => {
-              const payload = capturedEvent.payload;
-              const eventData = payload && typeof payload === "object" && !Array.isArray(payload) ? {...payload} : {value: payload};
-              if (!eventData.event) eventData.event = capturedEvent.eventName || "shopify_custom_pixel_event";
-              window.dataLayer = window.dataLayer || [];
-              window.__DLPRO_SUPPRESS_CAPTURE__ = true;
-              try { window.dataLayer.push(eventData); } finally { window.__DLPRO_SUPPRESS_CAPTURE__ = false; }
-            }
-          }).catch(() => {});
-        }
+      if (forwardToPage && !/^(gtm\.|tracking_setup_)/.test(forwardedName)) {
+        chrome.scripting.executeScript({
+          target: {tabId, frameIds: [0]}, world: "MAIN", args: [message.event],
+          func: (capturedEvent) => {
+            const payload = capturedEvent.payload;
+            const eventData = payload && typeof payload === "object" && !Array.isArray(payload) ? {...payload} : {value: payload};
+            // The sandbox GTM's own ids would clash with the page's GTM, which assigns fresh ones
+            for (const key of Object.keys(eventData)) if (key.startsWith("gtm.")) delete eventData[key];
+            if (!eventData.event) eventData.event = capturedEvent.eventName || "shopify_custom_pixel_event";
+            window.dataLayer = window.dataLayer || [];
+            window.__DLPRO_SUPPRESS_CAPTURE__ = true;
+            try { window.dataLayer.push(eventData); } finally { window.__DLPRO_SUPPRESS_CAPTURE__ = false; }
+          }
+        }).catch(() => {});
       }
 
       message.event.sequence = events.length + 1;
@@ -413,7 +441,7 @@ function injectSnippetInPage(code, gtmId) {
   const inlineAllowed = probe.getAttribute("data-dlpro-ran") === "1";
   probe.remove();
   if (!inlineAllowed) {
-    return {ok: false, error: "This site's Content Security Policy blocks injected scripts."};
+    return {ok: false, csp: true, error: "This site's Content Security Policy blocks injected scripts."};
   }
   const script = document.createElement("script");
   script.setAttribute("data-dlpro-injected", "true");
@@ -461,11 +489,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         });
         result = results?.[0]?.result || {ok: false, error: "Could not inject GTM into this page."};
       }
-      if (result.ok) {
+      // A CSP block on the open page (e.g. Shopify checkout) is fixed by the CSP rule once the snippet is saved: save, then reload
+      const blockedByCsp = injectNow && result.csp;
+      if (result.ok || blockedByCsp) {
         const {[SNIPPETS_KEY]: snippets = {}} = await chrome.storage.local.get(SNIPPETS_KEY);
         snippets[host] = {code, gtmId};
         await chrome.storage.local.set({[SNIPPETS_KEY]: snippets});
+        await syncCspRules();
         if (injectNow && gtmId) await chrome.storage.local.set({[gtmKey(target)]: gtmId});
+      }
+      if (blockedByCsp) {
+        await chrome.tabs.reload(target);
+        result = {ok: true, reloaded: true};
       }
       sendResponse(result);
     }).catch(() => sendResponse({ok: false, error: "This page does not allow extension script injection."}));
