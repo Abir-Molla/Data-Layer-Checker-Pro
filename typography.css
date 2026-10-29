@@ -84,7 +84,7 @@
 /* Source tiles: 3 x 2 grid, icon circle + label + count */
 .filters{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .filters .filter{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;height:auto;padding:9px 4px 7px;border-radius:10px;font-size:11px;font-weight:600;line-height:1.1;color:var(--text-muted);background:var(--bg-input);border:1px solid var(--border-line);--tile:var(--blue)}
-.filters .filter[data-filter="gtm"]{--tile:#60a5fa}.filters .filter[data-filter="setup"]{--tile:#e0a93b}.filters .filter[data-filter="cookies"]{--tile:#f08a4b}.filters .filter[data-filter="storage"]{--tile:#4cc38a}
+.filters .filter[data-filter="gtm"]{--tile:#60a5fa}.filters .filter[data-filter="network"]{--tile:#a78bfa}.filters .filter[data-filter="setup"]{--tile:#e0a93b}.filters .filter[data-filter="cookies"]{--tile:#f08a4b}.filters .filter[data-filter="storage"]{--tile:#4cc38a}
 .tile-icon{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--tile);background:color-mix(in srgb,var(--tile) 16%,transparent)}
 .tile-icon svg{width:15px;height:15px}
 .tile-count{position:absolute;top:4px;right:5px;min-width:16px;padding:1px 4px;border-radius:8px;font-size:9.5px;font-weight:700;line-height:1.3;text-align:center;color:var(--text-muted);background:var(--bg-hover)}
@@ -102,8 +102,3 @@
 @media (max-width:340px){.tile-count{display:none}}
 .kv-row:hover .copy-param,.kv-row .copy-param:focus-visible{opacity:1}
 @media (max-width:600px){.filters .filter{justify-content:center}.tile-count{margin-left:2px}}
-
-/* Five source tiles: three on the first row, two wider on the second */
-.filters{grid-template-columns:repeat(6,1fr)}
-.filters .filter:nth-child(-n+3){grid-column:span 2}
-.filters .filter:nth-child(n+4){grid-column:span 3}

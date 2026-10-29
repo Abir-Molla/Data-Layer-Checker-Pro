@@ -151,6 +151,15 @@ try {
   await sleep(600);
   assert(/Cache cleared for/.test(await evaluate(extSession, `document.getElementById("toast").textContent`)), "clear cache should confirm in a toast");
 
+  // Network capture is off by default: no request listener until the setting is on
+  const hasNet = () => evaluate(swSession, "chrome.webRequest.onBeforeRequest.hasListeners()");
+  await evaluate(extSession, `chrome.storage.local.set({settings: {networkEnabled: false}})`); await sleep(400);
+  assert.strictEqual(await hasNet(), false, "network listener should be detached while the setting is off");
+  await evaluate(extSession, `chrome.storage.local.set({settings: {networkEnabled: true}})`); await sleep(400);
+  assert.strictEqual(await hasNet(), true, "network listener should attach when the setting is on");
+  await evaluate(extSession, `chrome.storage.local.set({settings: {networkEnabled: false}})`); await sleep(400);
+  assert.strictEqual(await hasNet(), false, "network listener should detach again");
+
   console.log("e2e: all checks passed");
 } catch (error) {
   console.error("e2e FAILED:", error.message);
