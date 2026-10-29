@@ -92,3 +92,11 @@
 .filters .filter.active{color:var(--text-main);border-color:var(--tile);background:color-mix(in srgb,var(--tile) 12%,var(--bg-input))}
 @media (max-width:600px){.filters .filter{flex-direction:row;justify-content:flex-start;gap:5px;padding:5px 6px}.tile-icon{width:20px;height:20px;flex:none}.tile-icon svg{width:12px;height:12px}.tile-count{position:static;margin-left:auto}.filters .filter{font-size:10.5px}}
 .filters .filter{min-width:0}.tile-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Cleaner list: no status bar, no search box, one line per event (details are on the right) */
+.statusbar,.list-tools .search-box{display:none!important}
+.event-meta{display:none}
+.event-row{height:36px}
+.event-text{justify-content:center}
+.list-tools{padding:10px 12px 8px}
+@media (max-width:340px){.tile-count{display:none}}
