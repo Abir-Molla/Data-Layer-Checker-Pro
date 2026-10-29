@@ -882,6 +882,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SETTING_TOGGLES = [
     ["#persistToggle", "persistEvents", false, "Events now kept across pages", "Events clear on each page load"],
     ["#networkToggle", "networkEnabled", true, "Network hits captured", "Network hits not captured"],
+    ["#tagHighlightToggle", "tagHighlight", true, "Tags in GTM Preview will be coloured", "Tag colouring turned off"],
     ["#sandboxToggle", "shopifyGtmPreview", true, "Sandbox dataLayer now pushed to the page's GTM", "Sandbox dataLayer no longer pushed"]
   ];
   function syncSettingToggles() {
