@@ -16,33 +16,86 @@
     return warned.has(nameOf(card)) ? "warning" : "fired";
   }
 
-  // A search box above the tag lists: filters fired and not-fired tag cards by name
-  function ensureSearch() {
-    const tab = document.querySelector("tags-tab");
-    if (!tab) return;
-    let box = tab.querySelector(".dlpro-tag-search");
-    if (!box) {
-      box = document.createElement("input");
-      box.type = "search";
-      box.className = "dlpro-tag-search";
-      box.placeholder = "Search tags…";
-      box.setAttribute("aria-label", "Search tags");
-      box.addEventListener("input", filterTags);
-      tab.prepend(box);
-    }
-  }
+  // Header filter: search and type checkboxes that filter the tag cards in the Tags tab
+  const hiddenTypes = new Set();
+  let query = "";
+  const typeOfCard = (card) => (card.querySelector(".wd-nominated-tag-type")?.textContent || "").split(/\s+-\s+/)[0].replace(/\s+/g, " ").trim() || "Other";
 
   function filterTags() {
-    const query = (document.querySelector(".dlpro-tag-search")?.value || "").trim().toLowerCase();
     for (const card of document.querySelectorAll(CARD)) {
-      const hide = Boolean(query) && !nameOf(card).toLowerCase().includes(query);
+      if (card.closest(".tags-tab__settings-tags")) continue;
+      const hide = hiddenTypes.has(typeOfCard(card)) || (query && !nameOf(card).toLowerCase().includes(query));
       if (hide !== card.hasAttribute("data-dlpro-hidden")) card.toggleAttribute("data-dlpro-hidden", hide);
     }
   }
 
+  function typeCounts() {
+    const counts = new Map();
+    for (const card of document.querySelectorAll(CARD)) {
+      if (card.closest(".tags-tab__settings-tags")) continue;
+      const type = typeOfCard(card);
+      counts.set(type, (counts.get(type) || 0) + 1);
+    }
+    return [...counts].sort(([a], [b]) => a.localeCompare(b));
+  }
+
+  function renderPanel(root) {
+    const list = root.querySelector(".dlpro-filter__list");
+    const counts = typeCounts();
+    const signature = counts.join("|") + "#" + [...hiddenTypes].join("|");
+    if (list.dataset.signature !== signature) {
+      list.dataset.signature = signature;
+      list.replaceChildren(...counts.map(([type, n]) => {
+        const row = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = !hiddenTypes.has(type);
+        box.addEventListener("change", () => { box.checked ? hiddenTypes.delete(type) : hiddenTypes.add(type); update(root); });
+        const name = document.createElement("span");
+        name.textContent = type;
+        const count = document.createElement("b");
+        count.textContent = n;
+        row.append(box, name, count);
+        return row;
+      }));
+      if (!counts.length) list.textContent = "No tags in this view yet.";
+    }
+    const total = counts.length;
+    const active = hiddenTypes.size + (query ? 1 : 0);
+    root.querySelector(".dlpro-filter__button span").textContent = active ? `Filter tags · ${Math.max(total - hiddenTypes.size, 0)}/${total}${query ? " + search" : ""}` : "Filter tags";
+    root.classList.toggle("is-active", Boolean(active));
+  }
+
+  function update(root) { renderPanel(root); filterTags(); }
+
+  function ensureFilter() {
+    const header = document.querySelector(".debugger-header");
+    if (!header) return;
+    let root = header.querySelector(".dlpro-filter");
+    if (!root) {
+      root = document.createElement("div");
+      root.className = "dlpro-filter";
+      root.innerHTML = `<button type="button" class="dlpro-filter__button" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg><span>Filter tags</span></button>
+        <div class="dlpro-filter__panel" hidden>
+          <label class="dlpro-filter__label">Search tags<input type="search" class="dlpro-filter__search" placeholder="Search tags…"></label>
+          <div class="dlpro-filter__label">Filter by type</div>
+          <div class="dlpro-filter__list"></div>
+          <div class="dlpro-filter__actions"><button type="button" data-act="all">Select all</button><button type="button" data-act="none">Clear all</button></div>
+        </div>`;
+      const panel = root.querySelector(".dlpro-filter__panel");
+      root.querySelector(".dlpro-filter__button").addEventListener("click", () => { panel.hidden = !panel.hidden; if (!panel.hidden) update(root); });
+      root.querySelector(".dlpro-filter__search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); update(root); });
+      root.querySelector('[data-act="all"]').addEventListener("click", () => { hiddenTypes.clear(); update(root); });
+      root.querySelector('[data-act="none"]').addEventListener("click", () => { typeCounts().forEach(([type]) => hiddenTypes.add(type)); update(root); });
+      document.addEventListener("click", (e) => { if (!root.contains(e.target)) panel.hidden = true; });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") panel.hidden = true; });
+      header.querySelector(".debugger-header__actions")?.before(root);
+    }
+    update(root);
+  }
+
   function paint() {
-    ensureSearch();
-    filterTags();
+    ensureFilter();
     // Google marks a hit with issues by adding hit--warning to its box
     if (lastOpened && document.querySelector("tag-details .gtag-hit-info.hit--warning")) warned.add(lastOpened);
     for (const section of document.querySelectorAll(".tag-details__hits-section")) {
@@ -65,7 +118,7 @@
 
   function setEnabled(on) {
     document.getElementById(STYLE_ID)?.remove();
-    document.querySelectorAll(".dlpro-issue-chip, .dlpro-tag-search").forEach((el) => el.remove());
+    document.querySelectorAll(".dlpro-issue-chip, .dlpro-filter").forEach((el) => el.remove());
     document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
     document.querySelectorAll(`${CARD}[data-dlpro-status]`).forEach((card) => { delete card.dataset.dlproStatus; });
     if (!on) return;
@@ -77,8 +130,25 @@
       `${CARD}[data-dlpro-status]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:4px 0 0 4px;background:var(--s)}`,
       ...Object.entries(STATUS_COLOR).map(([k, c]) => `${CARD}[data-dlpro-status="${k}"]{--s:${c}}`),
       `[data-dlpro-hidden]{display:none!important}`,
-      `.dlpro-tag-search{box-sizing:border-box;width:calc(100% - 24px);height:36px;margin:10px 12px 4px;padding:0 12px;border:1px solid #dadce0;border-radius:4px;font:14px Roboto,Arial,sans-serif;outline:none}`,
-      `.dlpro-tag-search:focus{border-color:#1a73e8}`,
+      `.dlpro-filter{position:relative;margin:0 12px 0 auto;align-self:center}`,
+      `.dlpro-filter__button{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid #dadce0;border-radius:18px;background:#fff;color:#3c4043;font:500 13px Roboto,Arial,sans-serif;cursor:pointer;outline:none}`,
+      `.dlpro-filter__button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}`,
+      `.dlpro-filter__button:hover{background:#f1f3f4}`,
+      `.dlpro-filter.is-active .dlpro-filter__button{border-color:#1a73e8;color:#1a73e8}`,
+      `.dlpro-filter__panel{position:absolute;top:calc(100% + 6px);right:0;z-index:99999;width:min(340px,86vw);padding:14px;border:1px solid #dadce0;border-radius:10px;background:#fff;color:#3c4043;font:14px Roboto,Arial,sans-serif;box-shadow:0 6px 24px rgba(60,64,67,.25)}`,
+      `.dlpro-filter__panel[hidden]{display:none}`,
+      `.dlpro-filter__label{display:block;margin:0 0 6px;font-weight:500}`,
+      `.dlpro-filter__search{box-sizing:border-box;display:block;width:100%;height:38px;margin:6px 0 14px;padding:0 12px;border:1px solid #dadce0;border-radius:8px;font:14px Roboto,Arial,sans-serif;outline:none}`,
+      `.dlpro-filter__search:focus{border-color:#1a73e8}`,
+      `.dlpro-filter__list{max-height:240px;overflow:auto;border:1px solid #e3e5e8;border-radius:8px}`,
+      `.dlpro-filter__list label{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer}`,
+      `.dlpro-filter__list label+label{border-top:1px solid #eef0f2}`,
+      `.dlpro-filter__list label:hover{background:#f6f8fa}`,
+      `.dlpro-filter__list span{flex:1;min-width:0;overflow-wrap:anywhere}`,
+      `.dlpro-filter__list b{padding:1px 8px;border-radius:10px;background:#f1f3f4;font-weight:500;font-size:12px}`,
+      `.dlpro-filter__actions{display:flex;gap:8px;margin-top:12px}`,
+      `.dlpro-filter__actions button{flex:1;height:34px;border:1px solid #dadce0;border-radius:17px;background:#fff;color:#3c4043;font:500 13px Roboto,Arial,sans-serif;cursor:pointer}`,
+      `.dlpro-filter__actions button:hover{background:#f1f3f4}`,
       `.dlpro-issue-chip{margin:6px 0 10px;padding:7px 10px;border-radius:6px;font-size:13px;color:#7a4b00;background:#fff4d6;border:1px solid #f5c26b}`
     ].join("\n");
     document.head.append(style);
