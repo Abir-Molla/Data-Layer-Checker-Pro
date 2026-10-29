@@ -64,6 +64,8 @@
       chip.textContent = `⚠ ${count} hit${count > 1 ? "s" : ""} sent with issues. Open the highlighted hit for the reason.`;
     }
     for (const card of document.querySelectorAll(CARD)) {
+      // "Tag Settings" entries are not tags: leave them uncoloured
+      if (card.closest(".tags-tab__settings-tags")) { delete card.dataset.dlproStatus; delete card.dataset.dlproType; continue; }
       card.dataset.dlproStatus = statusOf(card);
       card.dataset.dlproType = typeOf(card.querySelector(".wd-nominated-tag-type")?.textContent || "");
     }
@@ -82,7 +84,7 @@
       // Pseudo-elements, so other extensions that restyle the card's box-shadow do not hide the colours
       `${CARD}[data-dlpro-status]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:4px 0 0 4px;background:var(--s)}`,
       ...Object.entries(STATUS_COLOR).map(([k, c]) => `${CARD}[data-dlpro-status="${k}"]{--s:${c}}`),
-      `${CARD}[data-dlpro-type]::after{content:"";position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--t)}`,
+      `${CARD}[data-dlpro-type]::after{content:"";position:absolute;bottom:11px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--t)}`,
       ...Object.entries(TYPE_COLOR).map(([k, c]) => `${CARD}[data-dlpro-type="${k}"]{--t:${c}}`),
       `[data-dlpro-hidden]{display:none!important}`,
       `.dlpro-tag-search{box-sizing:border-box;width:calc(100% - 24px);height:36px;margin:10px 12px 4px;padding:0 12px;border:1px solid #dadce0;border-radius:4px;font:14px Roboto,Arial,sans-serif;outline:none}`,

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DataLayer Checker Pro",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "description": "Inspect GTM, DataLayer, and Shopify Customer Events in real time, with a GTM Preview Loader for testing containers.",
   "permissions": [
     "activeTab",
