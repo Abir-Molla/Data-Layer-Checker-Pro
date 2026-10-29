@@ -1,0 +1,107 @@
+// GTM workspace: a type dropdown on the Tags, Triggers and Variables tables, and a copy button for the container ID
+(() => {
+  const STYLE_ID = "dlpro-workspace-style";
+  const CSS = `[data-dlpro-hidden]{display:none!important}
+.dlpro-type-filter{height:32px;margin-right:10px;padding:0 28px 0 10px;border:1px solid #c4c7c5;border-radius:6px;font:13px Roboto,Arial,sans-serif;color:inherit;background-color:transparent;cursor:pointer;max-width:260px}
+.dlpro-type-filter.active{border-color:#1a73e8;color:#1a73e8;font-weight:500}
+.dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:8px;padding:0;border:0;border-radius:7px;color:#fff;background:linear-gradient(135deg,#2fd0c0,#1496b5);cursor:pointer;vertical-align:middle}
+.dlpro-copy-id:hover{filter:brightness(1.1)}
+.dlpro-copy-id svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}`;
+  const COPY_SVG = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+  const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>';
+  const selected = new Map(); // card title -> chosen type, survives GTM re-rendering the table
+  let on = true;
+
+  const headRow = (table) => table.querySelector("thead tr, tbody tr.no-hover");
+  const typeColumn = (table) => { const head = headRow(table); return head ? [...head.children].findIndex((th) => /^(event )?type$/i.test(th.textContent.trim())) : -1; };
+  const dataRows = (table) => [...table.querySelectorAll("tbody tr")].filter((tr) => !tr.matches(".no-hover"));
+  const cellText = (tr, col) => (tr.children[col]?.textContent || "").replace(/\s+/g, " ").trim();
+
+  function augment(card) {
+    const table = card.querySelector("table.gtm-multiselect-table");
+    const actions = card.querySelector(".card-title-bar .card-actions");
+    const col = table ? typeColumn(table) : -1;
+    if (col < 0 || !actions) return;
+    const title = card.querySelector(".card-title")?.firstChild?.textContent.trim() || "list";
+    const counts = new Map();
+    for (const tr of dataRows(table)) { const t = cellText(tr, col); if (t) counts.set(t, (counts.get(t) || 0) + 1); }
+    if (!counts.size) return;
+
+    let select = actions.querySelector(".dlpro-type-filter");
+    if (!select) {
+      select = document.createElement("select");
+      select.className = "dlpro-type-filter";
+      select.setAttribute("aria-label", "Filter by type");
+      select.addEventListener("change", () => { selected.set(title, select.value); applyFilter(card); });
+      actions.prepend(select);
+    }
+    const signature = [...counts].sort().join("|");
+    if (select.dataset.signature !== signature) {
+      const chosen = selected.get(title) || "";
+      select.replaceChildren(new Option(`All types (${[...counts.values()].reduce((a, b) => a + b, 0)})`, ""),
+        ...[...counts].sort(([a], [b]) => a.localeCompare(b)).map(([type, n]) => new Option(`${type} (${n})`, type)));
+      select.value = counts.has(chosen) ? chosen : "";
+      select.dataset.signature = signature;
+    }
+    applyFilter(card);
+  }
+
+  function applyFilter(card) {
+    const table = card.querySelector("table.gtm-multiselect-table");
+    const select = card.querySelector(".dlpro-type-filter");
+    if (!table || !select) return;
+    const col = typeColumn(table);
+    for (const tr of dataRows(table)) {
+      const hide = select.value && cellText(tr, col) !== select.value;
+      if (hide !== tr.hasAttribute("data-dlpro-hidden")) tr.toggleAttribute("data-dlpro-hidden", hide);
+    }
+    select.classList.toggle("active", Boolean(select.value));
+  }
+
+  function addCopyButton() {
+    const id = document.querySelector("a.gtm-container-public-id");
+    if (!id || id.previousElementSibling?.classList.contains("dlpro-copy-id")) return;
+    const button = document.createElement("button");
+    button.className = "dlpro-copy-id";
+    button.title = "Copy GTM container ID";
+    button.setAttribute("aria-label", "Copy GTM container ID");
+    button.innerHTML = COPY_SVG;
+    button.addEventListener("click", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      try { await navigator.clipboard.writeText(id.textContent.trim()); } catch (_) { return; }
+      button.innerHTML = CHECK_SVG;
+      setTimeout(() => { button.innerHTML = COPY_SVG; }, 1200);
+    });
+    id.before(button);
+  }
+
+  function scan() {
+    if (!on) return;
+    addCopyButton();
+    document.querySelectorAll(".card--table").forEach(augment);
+  }
+
+  function setEnabled(enabled) {
+    on = enabled;
+    document.getElementById(STYLE_ID)?.remove();
+    if (!enabled) {
+      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id").forEach((el) => el.remove());
+      document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
+      return;
+    }
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    document.head.append(style);
+    scan();
+  }
+
+  let timer;
+  // shortcut: filters the rows GTM has rendered (the current page of a paginated list), not hidden pages
+  new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(scan, 200); }).observe(document.body, {childList: true, subtree: true});
+
+  const apply = ({settings, extension_enabled: master}) => setEnabled(master !== false && settings?.workspaceFilter !== false);
+  chrome.storage.local.get(["settings", "extension_enabled"]).then(apply);
+  chrome.storage.onChanged.addListener(() => chrome.storage.local.get(["settings", "extension_enabled"]).then(apply));
+})();
