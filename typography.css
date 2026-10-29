@@ -108,3 +108,10 @@
 .group-divider:first-child{margin-top:0}
 .events-list .group-divider+.event-row{margin-top:2px}
 .group-divider{border-bottom:1px solid var(--border-line);margin-bottom:4px}
+
+/* Settings: each option in its own light box */
+.settings-col{gap:10px}
+.settings-col>*{flex:none}
+.settings-left-col>.setting-line,.highlight-group,.gtm-form{padding:12px 14px;border:1px solid var(--border-line);border-radius:10px;background:color-mix(in srgb,var(--bg-sidebar) 60%,transparent)}
+.highlight-group .setting-line{padding:0;border:0;background:none}
+.settings-left-col>.setting-line:hover{border-color:var(--border-input)}
