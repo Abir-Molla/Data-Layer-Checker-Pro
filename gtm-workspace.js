@@ -28,6 +28,10 @@
 .dlpro-var-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:6px;background:none;text-align:left;font:13px Roboto,Arial,sans-serif;color:#3c4043;cursor:pointer;overflow-wrap:anywhere}
 .dlpro-var-menu button:hover{background:#e8f0fe}
 html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!important}
+.dlpro-row-copy{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:6px;padding:0;border:0;border-radius:50%;background:transparent;color:#5f6368;cursor:pointer;vertical-align:middle;opacity:0;outline:none}
+tr:hover .dlpro-row-copy,.dlpro-row-copy:focus-visible{opacity:1}
+.dlpro-row-copy:hover{background:rgba(60,64,67,.1)}
+.dlpro-row-copy svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dlpro-copy-id{display:inline-grid;place-items:center;width:26px;height:26px;margin:0 2px 0 -4px;padding:0;border:0;border-radius:50%;color:#5f6368;background:transparent;cursor:pointer;vertical-align:middle;outline:none}
 .dlpro-copy-id:hover{background:rgba(60,64,67,.1)}
 .dlpro-copy-id:focus-visible{background:rgba(60,64,67,.14)}
@@ -35,6 +39,9 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
   const COPY_SVG = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>';
   const selected = new Map(); // card title -> chosen type, survives GTM re-rendering the table
+  const FILTERS_KEY = "dlpro_ws_filters"; // the choices are also kept between pages and reloads
+  const filtersReady = chrome.storage.local.get(FILTERS_KEY).then((stored) => { for (const [k, v] of Object.entries(stored[FILTERS_KEY] || {})) selected.set(k, v); }).catch(() => {});
+  const saveFilters = () => chrome.storage.local.set({[FILTERS_KEY]: Object.fromEntries([...selected].filter(([, v]) => v))}).catch(() => {});
   let on = true;
 
   const headRow = (table) => table.querySelector("thead tr, tbody tr.no-hover");
@@ -57,7 +64,7 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
       select = document.createElement("select");
       select.className = "dlpro-type-filter";
       select.setAttribute("aria-label", "Filter by type");
-      select.addEventListener("change", () => { selected.set(title, select.value); applyFilter(card); });
+      select.addEventListener("change", () => { selected.set(title, select.value); saveFilters(); applyFilter(card); });
       actions.prepend(select);
     }
     const signature = [...counts].sort().join("|");
@@ -99,6 +106,29 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
       setTimeout(() => { button.innerHTML = COPY_SVG; }, 1200);
     });
     id.before(button);
+  }
+
+  // A copy button on every row of the lists: {{name}} on Variables, the plain name on Tags and Triggers
+  function addRowCopy() {
+    const wrapped = /\/variables$/.test(location.hash);
+    for (const link of document.querySelectorAll("table.gtm-multiselect-table tbody tr td a[href]")) {
+      if (link.nextElementSibling?.classList.contains("dlpro-row-copy") || !/\/(?:tags|triggers|variables)\/\d+$/.test(link.getAttribute("href") || "")) continue;
+      const name = link.textContent.trim();
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dlpro-row-copy";
+      button.title = wrapped ? `Copy {{${name}}}` : `Copy "${name}"`;
+      button.setAttribute("aria-label", button.title);
+      button.innerHTML = COPY_SVG;
+      button.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        try { await navigator.clipboard.writeText(wrapped ? `{{${name}}}` : name); } catch (_) { return; }
+        button.innerHTML = CHECK_SVG;
+        setTimeout(() => { button.innerHTML = COPY_SVG; }, 1200);
+      });
+      link.after(button);
+    }
   }
 
   // Built-in variables stay folded until "Show" is clicked
@@ -181,6 +211,7 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
   function scan() {
     if (!on) return;
     addCopyButton();
+    addRowCopy();
     foldBuiltIns();
     addEditButtons();
     document.querySelectorAll(".card--table").forEach(augment);
@@ -190,7 +221,7 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
     on = enabled;
     document.getElementById(STYLE_ID)?.remove();
     if (!enabled) {
-      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id, .dlpro-edit-var, .dlpro-var-menu").forEach((el) => el.remove());
+      document.querySelectorAll(".dlpro-type-filter, .dlpro-copy-id, .dlpro-edit-var, .dlpro-var-menu, .dlpro-row-copy").forEach((el) => el.remove());
       document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
       document.querySelectorAll(".dlpro-showhide").forEach((el) => el.remove());
       document.querySelectorAll(".card--table[data-dlpro-bound]").forEach((card) => { card.removeAttribute("data-dlpro-collapsed"); delete card.dataset.dlproBound; });
@@ -209,7 +240,7 @@ html.dlpro-hide-quality [data-ng-if="::ctrl.isTagHealthEnabled"]{display:none!im
 
   const apply = ({settings, extension_enabled: master}) => {
     document.documentElement.classList.toggle("dlpro-hide-quality", master !== false && settings?.hideQualityWarning === true);
-    setEnabled(master !== false && settings?.workspaceFilter !== false);
+    filtersReady.then(() => setEnabled(master !== false && settings?.workspaceFilter !== false));
   };
   chrome.storage.local.get(["settings", "extension_enabled"]).then(apply);
   chrome.storage.onChanged.addListener(() => chrome.storage.local.get(["settings", "extension_enabled"]).then(apply));

@@ -32,6 +32,7 @@
   // Header filter: search and type checkboxes that filter the tag cards in the Tags tab
   const hiddenTypes = new Set();
   let query = "";
+  let onlyIssues = false; // show only failed tags and tags whose hit has issues
   const typeOfCard = (card) => (card.querySelector(".wd-nominated-tag-type")?.textContent || "").split(/\s+-\s+/)[0].replace(/\s+/g, " ").trim() || "Other";
 
   function filterVariables() {
@@ -46,7 +47,7 @@
     filterVariables();
     for (const card of document.querySelectorAll(CARD)) {
       if (card.closest(".tags-tab__settings-tags")) continue;
-      const hide = hiddenTypes.has(typeOfCard(card)) || (query && !nameOf(card).toLowerCase().includes(query));
+      const hide = hiddenTypes.has(typeOfCard(card)) || (query && !nameOf(card).toLowerCase().includes(query)) || (onlyIssues && !["failed", "warning"].includes(statusOf(card)));
       if (hide !== card.hasAttribute("data-dlpro-hidden")) card.toggleAttribute("data-dlpro-hidden", hide);
     }
   }
@@ -83,12 +84,43 @@
       if (!counts.length) list.textContent = "No tags in this view yet.";
     }
     const total = counts.length;
-    const active = hiddenTypes.size + (query ? 1 : 0);
+    const active = hiddenTypes.size + (query ? 1 : 0) + (onlyIssues ? 1 : 0);
     root.querySelector(".dlpro-filter__button span").textContent = active ? `Filter tags · ${Math.max(total - hiddenTypes.size, 0)}/${total}${query ? " + search" : ""}` : "Filter tags";
     root.classList.toggle("is-active", Boolean(active));
   }
 
   function update(root) { renderPanel(root); filterTags(); }
+
+  // Container IDs on the page (GTM, GA4, Ads), read from Tag Assistant's chips and its own URL
+  function containerIds() {
+    const ids = new Set(document.querySelector("container-picker-ng")?.textContent.match(/\b(?:GTM|G|AW|DC)-[A-Z0-9]{4,}\b/g) || []);
+    const fromUrl = /[?&#]id=(GTM-[A-Z0-9]+)/.exec(decodeURIComponent(location.href))?.[1];
+    if (fromUrl) ids.add(fromUrl);
+    return [...ids].sort((a, b) => (b.startsWith("GTM-") - a.startsWith("GTM-")) || a.localeCompare(b));
+  }
+
+  function ensureIdCopy(header, before) {
+    if (header.querySelector(".dlpro-idcopy")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "dlpro-idcopy";
+    wrap.innerHTML = '<button type="button" class="dlpro-idcopy__button" title="Copy the container ID"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy ID</span></button><div class="dlpro-idcopy__menu" hidden></div>';
+    const button = wrap.querySelector("button"), menu = wrap.querySelector(".dlpro-idcopy__menu");
+    const copy = async (id) => {
+      try { await navigator.clipboard.writeText(id); } catch (_) { return; }
+      button.querySelector("span").textContent = "Copied";
+      setTimeout(() => { button.querySelector("span").textContent = "Copy ID"; }, 1200);
+      menu.hidden = true;
+    };
+    button.addEventListener("click", () => {
+      const ids = containerIds();
+      if (ids.length === 1) return copy(ids[0]);
+      menu.replaceChildren(...ids.map((id) => { const item = document.createElement("button"); item.type = "button"; item.textContent = id; item.addEventListener("click", () => copy(id)); return item; }));
+      if (!ids.length) menu.textContent = "No container ID found yet.";
+      menu.hidden = !menu.hidden;
+    });
+    document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) menu.hidden = true; });
+    before.before(wrap);
+  }
 
   function ensureFilter() {
     const header = document.querySelector(".debugger-header");
@@ -100,6 +132,7 @@
       root.innerHTML = `<button type="button" class="dlpro-filter__button" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg><span>Filter tags</span></button>
         <div class="dlpro-filter__panel" hidden>
           <label class="dlpro-filter__label">Search tags and variables<input type="search" class="dlpro-filter__search" placeholder="Search by name…"></label>
+          <label class="dlpro-filter__check"><input type="checkbox" class="dlpro-filter__issues"> <span>Only failed or with issues</span></label>
           <div class="dlpro-filter__label">Filter by type</div>
           <div class="dlpro-filter__list"></div>
           <div class="dlpro-filter__actions"><button type="button" data-act="all">Select all</button><button type="button" data-act="none">Clear all</button></div>
@@ -107,12 +140,14 @@
       const panel = root.querySelector(".dlpro-filter__panel");
       root.querySelector(".dlpro-filter__button").addEventListener("click", () => { panel.hidden = !panel.hidden; if (!panel.hidden) update(root); });
       root.querySelector(".dlpro-filter__search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); update(root); });
+      root.querySelector(".dlpro-filter__issues").addEventListener("change", (e) => { onlyIssues = e.target.checked; update(root); });
       root.querySelector('[data-act="all"]').addEventListener("click", () => { hiddenTypes.clear(); update(root); });
       root.querySelector('[data-act="none"]').addEventListener("click", () => { typeCounts().forEach(([type]) => hiddenTypes.add(type)); update(root); });
       document.addEventListener("click", (e) => { if (!root.contains(e.target)) panel.hidden = true; });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") panel.hidden = true; });
       header.querySelector(".debugger-header__actions")?.before(root);
     }
+    ensureIdCopy(header, root);
     update(root);
   }
 
@@ -143,7 +178,7 @@
 
   function setEnabled(on) {
     document.getElementById(STYLE_ID)?.remove();
-    document.querySelectorAll(".dlpro-issue-chip, .dlpro-filter").forEach((el) => el.remove());
+    document.querySelectorAll(".dlpro-issue-chip, .dlpro-filter, .dlpro-idcopy").forEach((el) => el.remove());
     document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
     document.querySelectorAll(`${CARD}[data-dlpro-status]`).forEach((card) => { delete card.dataset.dlproStatus; delete card.dataset.dlproPlatform; });
     if (!on) return;
@@ -163,6 +198,16 @@
       `.dlpro-filter.is-active .dlpro-filter__button{border-color:#1a73e8;color:#1a73e8}`,
       `.dlpro-filter__panel{position:absolute;top:calc(100% + 6px);right:0;z-index:99999;width:min(340px,86vw);padding:14px;border:1px solid #dadce0;border-radius:10px;background:#fff;color:#3c4043;font:14px Roboto,Arial,sans-serif;box-shadow:0 6px 24px rgba(60,64,67,.25)}`,
       `.dlpro-filter__panel[hidden]{display:none}`,
+      `.dlpro-filter__check{display:flex;align-items:center;gap:8px;margin:0 0 12px;cursor:pointer;font-weight:500}`,
+      `.dlpro-idcopy{position:relative;margin:0 8px 0 auto;align-self:center}`,
+      `.dlpro-idcopy+.dlpro-filter{margin-left:0}`,
+      `.dlpro-idcopy__button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid #dadce0;border-radius:18px;background:#fff;color:#3c4043;font:500 13px Roboto,Arial,sans-serif;cursor:pointer;outline:none}`,
+      `.dlpro-idcopy__button:hover{background:#f1f3f4}`,
+      `.dlpro-idcopy__button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}`,
+      `.dlpro-idcopy__menu{position:absolute;top:calc(100% + 6px);right:0;z-index:99999;min-width:180px;padding:6px;border:1px solid #dadce0;border-radius:10px;background:#fff;box-shadow:0 6px 24px rgba(60,64,67,.25);font:13px Roboto,Arial,sans-serif;color:#3c4043}`,
+      `.dlpro-idcopy__menu[hidden]{display:none}`,
+      `.dlpro-idcopy__menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:6px;background:none;text-align:left;font:13px Roboto,Arial,sans-serif;color:#3c4043;cursor:pointer}`,
+      `.dlpro-idcopy__menu button:hover{background:#e8f0fe}`,
       `.dlpro-filter__label{display:block;margin:0 0 6px;font-weight:500}`,
       `.dlpro-filter__search{box-sizing:border-box;display:block;width:100%;height:38px;margin:6px 0 14px;padding:0 12px;border:1px solid #dadce0;border-radius:8px;font:14px Roboto,Arial,sans-serif;outline:none}`,
       `.dlpro-filter__search:focus{border-color:#1a73e8}`,
