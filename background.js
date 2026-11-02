@@ -205,13 +205,6 @@ async function recoverSnapshot(tabId) {
   return recovered.slice(-MAX_EVENTS_PER_TAB);
 }
 
-async function setBadge(tabId, count) {
-  try {
-    await chrome.action.setBadgeBackgroundColor({tabId, color: "#2563eb"});
-    await chrome.action.setBadgeText({tabId, text: count ? String(Math.min(count, 999)) : ""});
-  } catch (_) {}
-}
-
 function enqueue(tabId, operation) {
   const previous = queueByTab.get(tabId) || Promise.resolve();
   const next = previous.catch(() => {}).then(operation).finally(() => {
@@ -317,7 +310,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       await chrome.storage.local.set({[key]: events});
-      await setBadge(tabId, events.length);
     }).then(() => sendResponse({ok: true})).catch(() => sendResponse({ok: false}));
     return true;
   }
@@ -361,7 +353,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
         if (events.length !== (current[eventKey(target)] || []).length) {
           await chrome.storage.local.set({[eventKey(target)]: events});
-          await setBadge(target, events.length);
         }
         if (!events.length && extensionEnabled) {
           try {
@@ -380,7 +371,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 events[i].sequence = i + 1;
               }
               await chrome.storage.local.set({[eventKey(target)]: events});
-              await setBadge(target, events.length);
             }
           } catch (_) {}
         }
@@ -410,7 +400,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "DLPRO_CLEAR" && Number.isInteger(message.tabId)) {
     const target = message.tabId;
     dedupKeysByTab.delete(target);
-    chrome.storage.local.remove(eventKey(target)).then(() => setBadge(target, 0)).then(() => sendResponse({ok: true}));
+    chrome.storage.local.remove(eventKey(target)).then(() => sendResponse({ok: true}));
     return true;
   }
 
@@ -557,7 +547,6 @@ chrome.webNavigation.onCommitted.addListener(async ({tabId, frameId, url, timeSt
     await chrome.storage.local.set({[navKey(tabId)]: {id: Math.round(timeStamp), url}});
     if (settings?.persistEvents === true) return;
     await chrome.storage.local.remove(eventKey(tabId));
-    await setBadge(tabId, 0);
   });
 
   // Preserve GTM badge if this domain has an active injected GTM ID
@@ -687,7 +676,6 @@ function appendNetworkEvents(tabId, hits) {
       dedupKeysByTab.delete(tabId);
     }
     await chrome.storage.local.set({[key]: events});
-    await setBadge(tabId, events.length);
   }).catch(() => {});
 }
 
