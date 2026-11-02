@@ -1,6 +1,6 @@
 # DataLayer Checker Pro: project handoff
 
-Read this first when you come back to the project. Last updated: 2 Nov 2026, version 1.0.54.
+Read this first when you come back to the project. Last updated: 2 Nov 2026, version 1.0.55.
 
 ## What it is
 
@@ -84,8 +84,9 @@ Review risks: `<all_urls>` host access, removing a site's CSP header, injecting 
 
 - GTM Fixer extras: GA4 annotations, QA reminders.
 - Product ID fix for Google Ads Remarketing (the dataLayer sends `item_id` as the Shopify product ID, Merchant Center expects a different format). This is a GTM change; confirm the feed ID format with the owner first.
-- Optional: drop the bundled fonts (115 KB) for a lighter zip, light-mode and tablet screenshots of the newest UI.
+- Optional: drop the bundled fonts (115 KB) for a lighter zip.
+- `logo/` (old teal logo) is unused since 1.0.55 except as history; the popup and store art use `icons/icon128.png`. Social images in `store/social/` and `assets/banner.png` still show the old logo.
 
 ## History
 
-54 releases from 1.0.4 (imported production zip) to 1.0.54. `git log --oneline` has one line for each.
+55 releases from 1.0.4 (imported production zip) to 1.0.55. `git log --oneline` has one line for each.
