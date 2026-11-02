@@ -2,17 +2,17 @@
 (() => {
   const STYLE_ID = "dlpro-tag-style";
   const STATUS_COLOR = {fired: "#22c55e", failed: "#ef4444", warning: "#f59e0b", notfired: "#9ca3af"};
-  // A tag that fired cleanly gets its platform's colour; anything else keeps the status colour above
-  const PLATFORM_COLOR = {ga4: "#f97316", ads: "#43a047", meta: "#0081fb", tiktok: "#ec4899", gtag: "#2962ff", kitedesk: "#4969d7"};
-  const PLATFORM_RULES = [["kitedesk", /kitedesk/], ["meta", /facebook|meta\b|fbq|capi/], ["tiktok", /tiktok|ttq/], ["ga4", /ga4|analytics/], ["ads", /google ads|adwords|remarketing|conversion linker|floodlight/]];
-  // shortcut: guessed from the tag type, then the tag name. Unknown tags (Custom HTML, other vendors) stay green. Add a line to PLATFORM_RULES for a new platform.
+  // A tag that fired (with or without hit issues) gets its platform's colour; failed and not-fired keep the status colour above
+  const PLATFORM_COLOR = {ga4: "#f97316", ads: "#43a047", meta: "#0081fb", tiktok: "#ec4899", gtag: "#4fc3f7", kitedesk: "#4969d7"};
+  const PLATFORM_RULES = [["gtag", /^(google tag|conversion linker)$/], ["kitedesk", /kitedesk/], ["meta", /facebook|meta\b|fbq|capi/], ["tiktok", /tiktok|ttq/], ["ga4", /ga4|analytics/], ["ads", /google ads|adwords|remarketing|floodlight/]];
+  // shortcut: guessed from the tag type, then the tag name. Unknown tags (Custom HTML, other vendors) keep the status colour. Add a line to PLATFORM_RULES for a new platform.
   function platformOf(card) {
     const type = (card.querySelector(".wd-nominated-tag-type")?.textContent || "").toLowerCase();
     for (const text of [type, nameOf(card).toLowerCase()]) {
       const hit = PLATFORM_RULES.find(([, re]) => re.test(text));
       if (hit) return hit[0];
     }
-    return /^google tag$/.test(type.trim()) ? "gtag" : "";
+    return "";
   }
 
   // Tag cards only: the hit boxes inside a tag's details reuse the same card classes
@@ -91,37 +91,6 @@
 
   function update(root) { renderPanel(root); filterTags(); }
 
-  // Container IDs on the page (GTM, GA4, Ads), read from Tag Assistant's chips and its own URL
-  function containerIds() {
-    const ids = new Set(document.querySelector("container-picker-ng")?.textContent.match(/\b(?:GTM|G|AW|DC)-[A-Z0-9]{4,}\b/g) || []);
-    const fromUrl = /[?&#]id=(GTM-[A-Z0-9]+)/.exec(decodeURIComponent(location.href))?.[1];
-    if (fromUrl) ids.add(fromUrl);
-    return [...ids].sort((a, b) => (b.startsWith("GTM-") - a.startsWith("GTM-")) || a.localeCompare(b));
-  }
-
-  function ensureIdCopy(header, before) {
-    if (header.querySelector(".dlpro-idcopy")) return;
-    const wrap = document.createElement("div");
-    wrap.className = "dlpro-idcopy";
-    wrap.innerHTML = '<button type="button" class="dlpro-idcopy__button" title="Copy the container ID"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy ID</span></button><div class="dlpro-idcopy__menu" hidden></div>';
-    const button = wrap.querySelector("button"), menu = wrap.querySelector(".dlpro-idcopy__menu");
-    const copy = async (id) => {
-      try { await navigator.clipboard.writeText(id); } catch (_) { return; }
-      button.querySelector("span").textContent = "Copied";
-      setTimeout(() => { button.querySelector("span").textContent = "Copy ID"; }, 1200);
-      menu.hidden = true;
-    };
-    button.addEventListener("click", () => {
-      const ids = containerIds();
-      if (ids.length === 1) return copy(ids[0]);
-      menu.replaceChildren(...ids.map((id) => { const item = document.createElement("button"); item.type = "button"; item.textContent = id; item.addEventListener("click", () => copy(id)); return item; }));
-      if (!ids.length) menu.textContent = "No container ID found yet.";
-      menu.hidden = !menu.hidden;
-    });
-    document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) menu.hidden = true; });
-    before.before(wrap);
-  }
-
   // Panel is fixed to the viewport, right-aligned under the button and kept on screen
   let panelOpen = false;
   function setPanelOpen(root, open) {
@@ -159,12 +128,11 @@
       root.querySelector('[data-act="none"]').addEventListener("click", () => { typeCounts().forEach(([type]) => hiddenTypes.add(type)); update(root); });
       document.addEventListener("click", (e) => { if (root.isConnected && !e.composedPath().includes(root)) setPanelOpen(root, false); });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") setPanelOpen(root, false); });
-      header.querySelector(".debugger-header__actions")?.before(root);
+      (header.querySelector(".debugger-header__actions") || header).prepend(root);
       root.querySelector(".dlpro-filter__search").value = query;
       root.querySelector(".dlpro-filter__issues").checked = onlyIssues;
       if (panelOpen) setPanelOpen(root, true);
     }
-    ensureIdCopy(header, root);
     update(root);
   }
 
@@ -188,7 +156,7 @@
       if (card.closest(".tags-tab__settings-tags")) { delete card.dataset.dlproStatus; continue; }
       const status = statusOf(card);
       card.dataset.dlproStatus = status;
-      const platform = status === "fired" ? platformOf(card) : "";
+      const platform = status === "fired" || status === "warning" ? platformOf(card) : "";
       if (platform) card.dataset.dlproPlatform = platform; else delete card.dataset.dlproPlatform;
     }
   }
@@ -196,7 +164,7 @@
   function setEnabled(on) {
     panelOpen = false;
     document.getElementById(STYLE_ID)?.remove();
-    document.querySelectorAll(".dlpro-issue-chip, .dlpro-filter, .dlpro-idcopy").forEach((el) => el.remove());
+    document.querySelectorAll(".dlpro-issue-chip, .dlpro-filter").forEach((el) => el.remove());
     document.querySelectorAll("[data-dlpro-hidden]").forEach((el) => el.removeAttribute("data-dlpro-hidden"));
     document.querySelectorAll(`${CARD}[data-dlpro-status]`).forEach((card) => { delete card.dataset.dlproStatus; delete card.dataset.dlproPlatform; });
     if (!on) return;
@@ -207,10 +175,9 @@
       // Pseudo-elements, so other extensions that restyle the card's box-shadow do not hide the colours
       `${CARD}[data-dlpro-status]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:4px 0 0 4px;background:var(--s)}`,
       ...Object.entries(STATUS_COLOR).map(([k, c]) => `${CARD}[data-dlpro-status="${k}"]{--s:${c}}`),
-      ...Object.entries(PLATFORM_COLOR).map(([k, c]) => `${CARD}[data-dlpro-status="fired"][data-dlpro-platform="${k}"]{--s:${c}}`),
-      `${CARD}[data-dlpro-platform="kitedesk"]::after{content:"";position:absolute;top:10px;right:12px;width:18px;height:18px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='128 128 784 768'%3E%3Cg fill='%234969D7'%3E%3Cpath d='M176 128H286Q336 128 336 178V346Q336 429 419 459A70 70 0 0 0 419 565Q336 595 336 678V846Q336 896 286 896H176Q128 896 128 846V178Q128 128 176 128Z'/%3E%3Cpath d='M445 361L625 150Q642 128 677 128H862Q912 128 875 170L566 463Q552 439 526 431L466 409Q426 393 445 361Z'/%3E%3Cpath d='M445 361L625 150Q642 128 677 128H862Q912 128 875 170L566 463Q552 439 526 431L466 409Q426 393 445 361Z' transform='translate(0 1024) scale(1 -1)'/%3E%3Ccircle cx='471' cy='512' r='47'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}`,
+      ...Object.entries(PLATFORM_COLOR).map(([k, c]) => `${CARD}:is([data-dlpro-status="fired"],[data-dlpro-status="warning"])[data-dlpro-platform="${k}"]{--s:${c}}`),
       `[data-dlpro-hidden]{display:none!important}`,
-      `.dlpro-filter{position:relative;margin:0 12px 0 auto;align-self:center}`,
+      `.dlpro-filter{position:relative;margin:0 8px 0 auto;align-self:center}`,
       `.dlpro-filter__button{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid #dadce0;border-radius:3px;background:#fff;color:#3c4043;font:500 13px Roboto,Arial,sans-serif;cursor:pointer;outline:none}`,
       `.dlpro-filter__button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}`,
       `.dlpro-filter__button:hover{background:#f1f3f4}`,
@@ -218,15 +185,6 @@
       `.dlpro-filter__panel{position:fixed;z-index:99999;box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 80px);overflow:auto;padding:14px;border:1px solid #dadce0;border-radius:3px;background:#fff;color:#3c4043;font:14px Roboto,Arial,sans-serif;box-shadow:0 6px 24px rgba(60,64,67,.25)}`,
       `.dlpro-filter__panel[hidden]{display:none}`,
       `.dlpro-filter__check{display:flex;align-items:center;gap:8px;margin:0 0 12px;cursor:pointer;font-weight:500}`,
-      `.dlpro-idcopy{position:relative;margin:0 8px 0 auto;align-self:center}`,
-      `.dlpro-idcopy+.dlpro-filter{margin-left:0}`,
-      `.dlpro-idcopy__button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid #dadce0;border-radius:3px;background:#fff;color:#3c4043;font:500 13px Roboto,Arial,sans-serif;cursor:pointer;outline:none}`,
-      `.dlpro-idcopy__button:hover{background:#f1f3f4}`,
-      `.dlpro-idcopy__button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}`,
-      `.dlpro-idcopy__menu{position:absolute;top:calc(100% + 6px);right:0;z-index:99999;min-width:180px;padding:6px;border:1px solid #dadce0;border-radius:3px;background:#fff;box-shadow:0 6px 24px rgba(60,64,67,.25);font:13px Roboto,Arial,sans-serif;color:#3c4043}`,
-      `.dlpro-idcopy__menu[hidden]{display:none}`,
-      `.dlpro-idcopy__menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:2px;background:none;text-align:left;font:13px Roboto,Arial,sans-serif;color:#3c4043;cursor:pointer}`,
-      `.dlpro-idcopy__menu button:hover{background:#e8f0fe}`,
       `.dlpro-filter__label{display:block;margin:0 0 6px;font-weight:500}`,
       `.dlpro-filter__search{box-sizing:border-box;display:block;width:100%;height:38px;margin:6px 0 14px;padding:0 12px;border:1px solid #dadce0;border-radius:3px;font:14px Roboto,Arial,sans-serif;outline:none}`,
       `.dlpro-filter__search:focus{border-color:#1a73e8}`,
