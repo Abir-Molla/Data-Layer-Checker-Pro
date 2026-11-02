@@ -40,7 +40,7 @@ Type the parameter names you care about (items, ecommerce, user_data and so on) 
 
 IN TAG ASSISTANT AND THE GTM WORKSPACE
 
-• Tag Assistant: every tag card gets a colour bar by platform (GA4 orange, Google Ads blue, Meta purple, TikTok pink). Failed tags are red. You can search tags and variables, filter by tag type, and see a label on hits Google flags with issues.
+• Tag Assistant: every tag card gets a colour bar by platform (GA4 orange, Google Ads green, Meta blue, Google tag deep blue, TikTok pink, KiteDesk templates with the KiteDesk mark). Failed tags are red. You can search tags and variables, filter by tag type, and see a label on hits Google flags with issues.
 • GTM workspace: a type dropdown on Tags, Triggers and Variables, Built-In Variables tucked away until you need them, a pencil to edit a variable straight from a tag, and a button that copies the container ID.
 
 PREVIEW A CONTAINER ON ANY SITE

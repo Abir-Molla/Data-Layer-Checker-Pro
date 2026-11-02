@@ -1326,7 +1326,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       remove.type = "button";
       remove.className = "danger";
       remove.textContent = "Remove";
-      remove.addEventListener("click", () => { remove.disabled = true; removeGtmSite(host); });
+      remove.addEventListener("click", () => { remove.disabled = true; removeGtmSite(host).finally(() => { remove.disabled = false; }); });
       row.append(name, id, edit, remove);
       return row;
     }));

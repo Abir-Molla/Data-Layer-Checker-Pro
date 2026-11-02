@@ -1,6 +1,6 @@
 # DataLayer Checker Pro: project handoff
 
-Read this first when you come back to the project. Last updated: 2 Nov 2026, version 1.0.53.
+Read this first when you come back to the project. Last updated: 2 Nov 2026, version 1.0.54.
 
 ## What it is
 
@@ -19,9 +19,9 @@ A Chrome (Manifest V3) extension for debugging Google Tag Manager and web analyt
 | Setup tab | Pixel IDs, Google Consent Mode, UTM and click IDs | `popup.js` (`loadSetup`) |
 | Cookies / Storage | Grouped by platform, parsed JSON, delete | `popup.js` (`COOKIE_PLATFORMS`, `STORAGE_PLATFORMS`) |
 | Network (off by default) | GA4 / Meta / Google Ads request parser. The `webRequest` listener is attached only while the setting is on | `background.js` (`parseNetworkHit`, `syncNetworkListener`) |
-| GTM Preview Loader | Save a GTM snippet for a site and inject it, including on CSP-locked pages (Shopify checkout). Removes that site's CSP header with a dynamic rule, reloads the tab | `background.js`, `popup.js` |
+| GTM Preview Loader | Save a GTM snippet per site and inject it, including on CSP-locked pages (Shopify checkout). Removes that site's CSP header with a dynamic rule, reloads the tab. The popup lists every saved site (Edit / Remove) and "+ Add another site" clears the form for the next one | `background.js`, `popup.js` (`renderGtmSites`) |
 | Shopify sandbox to GTM | Forwards the pixel sandbox's dataLayer pushes into the page's dataLayer (setting `shopifyGtmPreview`, default on) | `background.js` |
-| Tag Assistant tools | Colour bar on tag cards (platform colour when fired cleanly, else status colour; `PLATFORM_RULES` in the file), issue label for `hit--warning`, header filter (search tags and variables, type checkboxes, "Only failed or with issues" switch) and a "Copy ID" button for the container IDs (GTM, GA4, Ads) | `gtm-preview.js` (runs on tagassistant.google.com) |
+| Tag Assistant tools | Colour bar on tag cards (platform colour when fired cleanly, else status colour; `PLATFORM_COLOR` and `PLATFORM_RULES` in the file; KiteDesk tags also get the KiteDesk mark), issue label for `hit--warning`, header filter (search tags and variables, type checkboxes, "Only failed or with issues" switch) and a "Copy ID" button for the container IDs (GTM, GA4, Ads) | `gtm-preview.js` (runs on tagassistant.google.com) |
 | GTM workspace tools | Type dropdown with glass list, Built-In Variables Show/Hide, variable pencil (opens GTM's own picker then the variable editor), container ID copy, optional hide of the container quality notice | `gtm-workspace.js` (runs on tagmanager.google.com) |
 | Misc | Clear cache button (current site only), refresh button, GTM code draft kept while the popup is closed | `popup.js`, `background.js` |
 
@@ -78,6 +78,7 @@ Review risks: `<all_urls>` host access, removing a site's CSP header, injecting 
 - Platform names for cookies and storage come from key names. Unknown keys fall under "Other" or "Unknown platform".
 - The new features added in 1.0.48 (quality-warning hide, variable search) were checked on a fixture page, not on the live GTM or Tag Assistant.
 - Failed-tag colouring and the issue label are verified; "double-fired" tags are not detected.
+- 1.0.53 Tag Assistant changes (platform colours, KiteDesk mark, fixed-position filter panel that survives re-renders) were checked on a mock of the Tag Assistant markup, not live. The owner checks live after reloading the extension.
 
 ## Ideas not done yet
 
@@ -87,4 +88,4 @@ Review risks: `<all_urls>` host access, removing a site's CSP header, injecting 
 
 ## History
 
-53 releases from 1.0.4 (imported production zip) to 1.0.53. `git log --oneline` has one line for each.
+54 releases from 1.0.4 (imported production zip) to 1.0.54. `git log --oneline` has one line for each.
