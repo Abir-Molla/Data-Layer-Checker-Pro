@@ -18,7 +18,7 @@ window.chrome = {
   sidePanel: {open: async () => {}},
   windows: {WINDOW_ID_CURRENT: -2},
   tabs: {query: async () => [{id: 1, windowId: 1, url: "https://example-store.com/products/x"}], onActivated: {addListener(){}}, onUpdated: {addListener(){}}, create(){}},
-  storage: {onChanged: {addListener(){}}, sync: {get: async () => ({}), set: async () => {}}, local: {get: async () => ({dlpro_gtm_snippets: {"example-store.com": {code: "/* gtm */", gtmId: "GTM-PLZDJS49"}, "novawellco.com": {code: "/* gtm */", gtmId: "GTM-WKDM3XS4"}}}), set: async () => {}, remove: async () => {}}},
+  storage: {onChanged: {addListener(){}}, sync: {get: async () => ({}), set: async () => {}}, local: {get: async () => ({dlpro_gtm_snippets: {"abirmolla.com": {code: "<script async src=\"https://www.googletagmanager.com/gtm.js?id=GTM-WKDM3XS5\"></script>", gtmId: "GTM-WKDM3XS5"}, "novawellco.com": {code: "<script async src=\"https://www.googletagmanager.com/gtm.js?id=GTM-WKDM3XS4\"></script>", gtmId: "GTM-WKDM3XS4"}}}), set: async () => {}, remove: async () => {}}},
   runtime: {sendMessage: async (m) => m.type === "DLPRO_GET_STATE" ? {gtmId: "GTM-PLZDJS49", settings: {shopifyEnabled: false, persistEvents: true}, events: window.SAMPLE} : {ok: true}}
 };
 window.chrome.cookies = {getAll: async () => [
@@ -33,6 +33,8 @@ window.addEventListener("load", () => setTimeout(() => {
   if (q.get("json")) document.getElementById("viewJson").click();
   if (q.get("hover")) { const st = document.createElement("style"); st.textContent = ".kv-row:nth-of-type(2) .copy-param,.kv-row:nth-of-type(2){opacity:1} .kv-row:nth-of-type(2){background:var(--bg-hover)}"; document.head.append(st); }
   if (q.get("settings")) document.getElementById("settingsButton").click();
+  // &gtm=1: GTM Preview Loader with a saved site loaded into the form (store screenshot)
+  if (q.get("gtm")) [...document.querySelectorAll("#gtmSiteList .gtm-site button")].find((b) => b.textContent === "Edit")?.click();
   window.__errs = window.__errs || [];
 }, 300));
 window.addEventListener("error", (e) => document.title = "ERR " + e.message);

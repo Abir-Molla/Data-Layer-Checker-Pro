@@ -2,7 +2,7 @@
 
 Files in this folder:
 - `icon-128.png`: store icon (128 x 128).
-- `screenshots/`: five 1280 x 800 screenshots (sample data, not a real store).
+- `screenshots/`: upload files 1 to 5, 1280 x 800 (sample data, not a real store). The store takes 5 at most; `6-light-dark-spare.jpg` is a spare to swap in.
 - `promo-tile-440x280.png`: small promo tile.
 - This file: every text field the store asks for.
 

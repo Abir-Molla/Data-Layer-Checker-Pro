@@ -9,6 +9,8 @@ Helpers for taking screenshots and checking the UI without installing the extens
   `node tools/shot.mjs '[["file:///abs/path/page.html", 1280, 800, "/abs/out.png"]]'`
   It expects Chrome for Testing at `~/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/` (edit the path at the top if yours differs).
 
+Store art: `tools/store-art/art.html?s=s1` … `s6`, `small`, `marquee` (popup images in `img/` come from `_preview.html`; `&settings=1&gtm=1` gives the GTM Preview Loader with a saved site loaded).
+
 Quick popup screenshot:
 
 ```sh
