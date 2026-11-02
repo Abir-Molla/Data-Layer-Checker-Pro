@@ -18,7 +18,7 @@ window.chrome = {
   sidePanel: {open: async () => {}},
   windows: {WINDOW_ID_CURRENT: -2},
   tabs: {query: async () => [{id: 1, windowId: 1, url: "https://example-store.com/products/x"}], onActivated: {addListener(){}}, onUpdated: {addListener(){}}, create(){}},
-  storage: {onChanged: {addListener(){}}, sync: {get: async () => ({}), set: async () => {}}, local: {get: async () => ({}), set: async () => {}}},
+  storage: {onChanged: {addListener(){}}, sync: {get: async () => ({}), set: async () => {}}, local: {get: async () => ({dlpro_gtm_snippets: {"example-store.com": {code: "/* gtm */", gtmId: "GTM-PLZDJS49"}, "novawellco.com": {code: "/* gtm */", gtmId: "GTM-WKDM3XS4"}}}), set: async () => {}, remove: async () => {}}},
   runtime: {sendMessage: async (m) => m.type === "DLPRO_GET_STATE" ? {gtmId: "GTM-PLZDJS49", settings: {shopifyEnabled: false, persistEvents: true}, events: window.SAMPLE} : {ok: true}}
 };
 window.chrome.cookies = {getAll: async () => [
@@ -30,6 +30,8 @@ window.chrome.scripting = {executeScript: async () => [{result: [["localStorage"
 window.addEventListener("load", () => setTimeout(() => {
   if (q.get("storage")) document.querySelector('[data-filter="storage"]').click();
   if (q.get("cookies")) document.querySelector('[data-filter="cookies"]').click();
+  if (q.get("json")) document.getElementById("viewJson").click();
+  if (q.get("hover")) { const st = document.createElement("style"); st.textContent = ".kv-row:nth-of-type(2) .copy-param,.kv-row:nth-of-type(2){opacity:1} .kv-row:nth-of-type(2){background:var(--bg-hover)}"; document.head.append(st); }
   if (q.get("settings")) document.getElementById("settingsButton").click();
   window.__errs = window.__errs || [];
 }, 300));

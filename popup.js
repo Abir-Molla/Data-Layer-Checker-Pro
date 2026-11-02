@@ -1260,36 +1260,92 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (draft?.code) $("#gtmCodeInput").value = draft.code;
   }).catch(() => {});
 
+  async function removeGtmSite(site) {
+    const response = await send({type: "DLPRO_REMOVE_GTM", tabId: state.tabId, tabDomain: state.domain, domain: site});
+    if (!response?.ok) {
+      toast(response?.error || "Could not remove GTM code");
+      return;
+    }
+    if ((parseWebsite($("#gtmWebsite")?.value || "") || currentHost()) === site) {
+      $("#gtmWebsite").value = "";
+      $("#gtmCodeInput").value = "";
+      clearGtmDraft();
+      setInjectButtonMode(false);
+    }
+    if (typeof response.remainingGtm !== "string") {
+      toast(`GTM code removed for ${site}`);
+      return;
+    }
+    state.injectedGtmId = "";
+    state.injectedCode = "";
+    state.gtmId = response.remainingGtm;
+    renderGtmBadge();
+    toast("GTM code removed. Reload the page to fully unload it.");
+  }
+
   const removeGtmButton = $("#removeGtmButton");
   if (removeGtmButton) {
     removeGtmButton.addEventListener("click", async () => {
-      const site = parseWebsite($("#gtmWebsite")?.value || "") || currentHost();
       removeGtmButton.disabled = true;
       removeGtmButton.textContent = "Removing…";
-      const response = await send({type: "DLPRO_REMOVE_GTM", tabId: state.tabId, tabDomain: state.domain, domain: site});
+      await removeGtmSite(parseWebsite($("#gtmWebsite")?.value || "") || currentHost());
       removeGtmButton.disabled = false;
       removeGtmButton.textContent = "Remove";
-      if (response?.ok) {
-        const gtmWebsite = $("#gtmWebsite");
-        if (gtmWebsite) gtmWebsite.value = "";
-        const gtmCodeInput = $("#gtmCodeInput");
-        if (gtmCodeInput) gtmCodeInput.value = "";
-        clearGtmDraft();
-        setInjectButtonMode(false);
-        if (typeof response.remainingGtm !== "string") {
-          toast(`GTM code removed for ${site}`);
-          return;
-        }
-        state.injectedGtmId = "";
-        state.injectedCode = "";
-        state.gtmId = response.remainingGtm;
-        renderGtmBadge();
-        toast("GTM code removed. Reload the page to fully unload it.");
-      } else {
-        toast(response?.error || "Could not remove GTM code");
-      }
     });
   }
+
+  // Saved sites: every website with GTM code. Edit loads it into the form, Remove deletes it
+  let gtmSnippets = {};
+  function renderGtmSites(snippets = gtmSnippets) {
+    gtmSnippets = snippets;
+    const list = $("#gtmSiteList");
+    if (!list) return;
+    const hosts = Object.keys(snippets).filter((host) => snippets[host]?.code).sort();
+    const fieldHost = parseWebsite($("#gtmWebsite")?.value || "");
+    list.hidden = !hosts.length;
+    list.replaceChildren(...hosts.map((host) => {
+      const row = document.createElement("div");
+      row.className = `gtm-site${host === fieldHost ? " is-current" : ""}`;
+      const name = document.createElement("span");
+      name.className = "gtm-site__host";
+      name.textContent = name.title = host;
+      const id = document.createElement("span");
+      id.className = "gtm-site__id";
+      id.textContent = snippets[host].gtmId || "";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", () => {
+        $("#gtmWebsite").value = host;
+        $("#gtmCodeInput").value = snippets[host].code;
+        clearGtmDraft();
+        setInjectButtonMode(true);
+        renderGtmSites();
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "danger";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => { remove.disabled = true; removeGtmSite(host); });
+      row.append(name, id, edit, remove);
+      return row;
+    }));
+  }
+  chrome.storage.local.get("dlpro_gtm_snippets").then((stored) => renderGtmSites(stored.dlpro_gtm_snippets || {})).catch(() => {});
+  $("#gtmWebsite")?.addEventListener("input", () => {
+    const host = parseWebsite($("#gtmWebsite").value);
+    if (host) setInjectButtonMode(Boolean(gtmSnippets[host]?.code));
+    renderGtmSites();
+  });
+
+  $("#addGtmSiteButton")?.addEventListener("click", () => {
+    $("#gtmWebsite").value = "";
+    $("#gtmCodeInput").value = "";
+    clearGtmDraft();
+    setInjectButtonMode(false);
+    renderGtmSites();
+    $("#gtmWebsite").focus();
+  });
 
   // Cookie Scanner: the page's cookies shown as list items, platform guessed from the cookie name
   const COOKIE_PLATFORMS = [
@@ -1620,6 +1676,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Button state follows whichever site is typed in the Website field
       const fieldHost = parseWebsite($("#gtmWebsite")?.value || "") || currentHost();
       setInjectButtonMode(Boolean(snippets[fieldHost]?.code));
+      renderGtmSites(snippets);
     }
     if (changes.extension_enabled) {
       state.extensionEnabled = changes.extension_enabled.newValue !== false;

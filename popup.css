@@ -629,6 +629,81 @@ html, body {
   display: none;
 }
 
+.gtm-add-site {
+  margin-left: auto;
+  padding: 0 10px;
+  border: 1px dashed var(--border-input);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gtm-add-site:hover {
+  border-color: var(--blue);
+  background: var(--bg-hover);
+}
+
+.gtm-site-list {
+  margin-top: 10px;
+  border: 1px solid var(--border-line);
+  border-radius: 7px;
+}
+
+.gtm-site-list[hidden] {
+  display: none;
+}
+
+.gtm-site {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.gtm-site + .gtm-site {
+  border-top: 1px solid var(--border-line);
+}
+
+.gtm-site.is-current {
+  background: var(--bg-active);
+}
+
+.gtm-site__host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-main);
+}
+
+.gtm-site__id {
+  color: var(--text-muted);
+  font-family: "Geist Mono", ui-monospace, monospace;
+}
+
+.gtm-site button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--blue);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.gtm-site button:hover {
+  background: var(--bg-hover);
+}
+
+.gtm-site button.danger {
+  color: var(--danger);
+}
+
 .gtm-row {
   display: flex;
   gap: 6px;

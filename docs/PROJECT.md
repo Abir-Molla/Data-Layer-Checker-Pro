@@ -1,6 +1,6 @@
 # DataLayer Checker Pro: project handoff
 
-Read this first when you come back to the project. Last updated: 31 Oct 2026, version 1.0.52.
+Read this first when you come back to the project. Last updated: 2 Nov 2026, version 1.0.53.
 
 ## What it is
 
@@ -87,4 +87,4 @@ Review risks: `<all_urls>` host access, removing a site's CSP header, injecting 
 
 ## History
 
-52 releases from 1.0.4 (imported production zip) to 1.0.52. `git log --oneline` has one line for each.
+53 releases from 1.0.4 (imported production zip) to 1.0.53. `git log --oneline` has one line for each.

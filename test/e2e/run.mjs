@@ -104,6 +104,19 @@ try {
   const rules = await evaluate(extSession, "chrome.declarativeNetRequest.getDynamicRules().then((r) => r.length)");
   assert.strictEqual(rules, 0, "CSP rule should be gone after Remove");
 
+  // Saved sites: each site keeps its own GTM code; the list shows them and Remove deletes one
+  for (const [domain, id] of [["one.example", "GTM-ONE1"], ["two.example", "GTM-TWO2"]]) {
+    await evaluate(extSession, `chrome.runtime.sendMessage({type: "DLPRO_INJECT_GTM", tabId: ${tabId}, tabDomain: "localhost", domain: "${domain}", code: "/* ${id} */", gtmId: "${id}"})`);
+  }
+  await sleep(300);
+  const siteRows = () => evaluate(extSession, `[...document.querySelectorAll("#gtmSiteList .gtm-site")].map((r) => r.querySelector(".gtm-site__host").textContent + ":" + r.querySelector(".gtm-site__id").textContent).join(",")`);
+  assert.strictEqual(await siteRows(), "one.example:GTM-ONE1,two.example:GTM-TWO2", "saved sites list");
+  await evaluate(extSession, `document.querySelector("#gtmSiteList .gtm-site .danger").click()`);
+  await sleep(500);
+  assert.strictEqual(await siteRows(), "two.example:GTM-TWO2", "Remove in the list deletes that site only");
+  await evaluate(extSession, `chrome.runtime.sendMessage({type: "DLPRO_REMOVE_GTM", tabId: ${tabId}, tabDomain: "localhost", domain: "two.example"})`);
+  await sleep(300);
+
   // Unsaved Website / GTM code survive closing and reopening the popup
   await evaluate(extSession, `(() => { for (const [id, v] of [["gtmWebsite", "https://draft.example/"], ["gtmCodeInput", "GTM-DRAFT1 pending"]]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event("input", {bubbles: true})); } })()`);
   await sleep(300);
