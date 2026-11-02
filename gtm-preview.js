@@ -3,7 +3,7 @@
   const STYLE_ID = "dlpro-tag-style";
   const STATUS_COLOR = {fired: "#22c55e", failed: "#ef4444", warning: "#f59e0b", notfired: "#9ca3af"};
   // A tag that fired (with or without hit issues) gets its platform's colour; failed and not-fired keep the status colour above
-  const PLATFORM_COLOR = {ga4: "#f97316", ads: "#43a047", meta: "#0081fb", tiktok: "#ec4899", gtag: "#4fc3f7", kitedesk: "#4969d7"};
+  const PLATFORM_COLOR = {ga4: "#f97316", ads: "#43a047", meta: "#0081fb", tiktok: "#ec4899", gtag: "#2979ff", kitedesk: "#4969d7"};
   const PLATFORM_RULES = [["gtag", /^(google tag|conversion linker)$/], ["kitedesk", /kitedesk/], ["meta", /facebook|meta\b|fbq|capi/], ["tiktok", /tiktok|ttq/], ["ga4", /ga4|analytics/], ["ads", /google ads|adwords|remarketing|floodlight/]];
   // shortcut: guessed from the tag type, then the tag name. Unknown tags (Custom HTML, other vendors) keep the status colour. Add a line to PLATFORM_RULES for a new platform.
   function platformOf(card) {
