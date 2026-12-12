@@ -6,9 +6,9 @@ Read this first when you come back to the project. Last updated: 2 Nov 2026, ver
 
 A Chrome (Manifest V3) extension for debugging Google Tag Manager and web analytics. About 210 KB zipped, no dependencies, nothing leaves the browser. Owner: Abir Molla (abirmolla.com). Written for a non-developer owner who tests in the real browser and answers in Banglish.
 
-- Source: `~/Projects/datalayer-checker-pro` (private GitHub repo `Abir-Molla/Data-Layer-Checker-Pro`, branch `main`).
+- Source: GitHub repo `Abir-Molla/Data-Layer-Checker-Pro`, branch `main`.
 - Release zips are written to `~/Desktop/Data Layer Checker Pro - Production zip/datalayer-checker-pro-<version>.zip`.
-- The plan is to publish on the **Chrome Web Store**. There is **no license file** on purpose (the owner removed it). The repo stays private.
+- Available on the **Chrome Web Store**. The project is MIT licensed; third-party fonts retain their own licenses.
 
 ## Features and where they live
 

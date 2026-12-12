@@ -56,7 +56,7 @@ Dark and light themes. Works from the popup or the side panel.
 
 ## Install
 
-**Chrome Web Store:** coming soon. Search for *DataLayer Checker Pro* and press **Add to Chrome**.
+**Chrome Web Store:** [Install DataLayer Checker Pro](https://chromewebstore.google.com/detail/datalayer-checker-pro/jcemaflaeedflgdonjkogdfjfgeeaenm)
 
 **From a ZIP (testing):**
 
@@ -113,3 +113,9 @@ Found a bug or a wrong cookie label? Contact the author through [abirmolla.com](
 Built by **[Abir Molla](https://abirmolla.com)**
 
 </div>
+
+## License
+
+MIT © Abir Molla. Free to use, modify and distribute. See [LICENSE](LICENSE).
+
+Third-party fonts keep their own licenses; see THIRD_PARTY_NOTICES.md.
